@@ -9,12 +9,12 @@
   <div class="rb-corps">
     <div class="rb-tete">
       <span class="rb-badge" data-rb="badge"></span>
-      <span class="rb-doux" data-rb="systeme"></span>
     </div>
     <div class="rb-milieu" data-rb="bloc_jeu">
       <img class="rb-jaquette" data-rb="jaquette" src="" alt="" draggable="false"/>
       <div class="rb-detail">
         <div class="rb-ligne"><b data-rb="jeu"></b></div>
+        <div class="rb-doux rb-petit" data-rb="systeme"></div>
         <div class="rb-doux rb-petit" data-rb="emulateur"></div>
         <div class="rb-volume" data-rb="bloc_volume">
           <span class="rb-doux">{{Volume}}</span>
@@ -28,6 +28,20 @@
       <div class="rb-case"><span class="rb-doux">{{Température}}</span><b data-rb="temperature"></b></div>
       <div class="rb-case"><span class="rb-doux">{{Processeur}}</span><b data-rb="cpu"></b></div>
       <div class="rb-case"><span class="rb-doux">{{Espace libre}}</span><b data-rb="disque_libre"></b></div>
+    </div>
+    <div class="rb-ligne-info" data-rb="bloc_defis">
+      <span class="rb-doux">{{Défis}}</span>
+      <b data-rb="ra_points"></b>
+      <span class="rb-doux" data-rb="ra_dernier"></span>
+    </div>
+    <div class="rb-ligne-info" data-rb="bloc_materiel">
+      <span class="rb-doux" data-rb="carte"></span>
+      <span class="rb-doux" data-rb="manettes"></span>
+    </div>
+    <div class="rb-actions" data-rb="bloc_leds">
+      <a class="btn btn-xs btn-default" data-rb="bouton_leds_on"><i class="fas fa-lightbulb"></i> {{LEDs}}</a>
+      <a class="btn btn-xs btn-default" data-rb="bouton_leds_off"><i class="far fa-lightbulb"></i></a>
+      <a class="btn btn-xs btn-default" data-rb="bouton_leds_clignoter"><i class="fas fa-bolt"></i></a>
     </div>
     <div class="rb-actions" data-rb="bloc_actions">
       <a class="btn btn-xs btn-default" data-rb="bouton_quitter_jeu"><i class="fas fa-stop"></i> {{Quitter}}</a>
@@ -49,6 +63,7 @@
     .recalbox-tuile .rb-detail { flex: 1; min-width: 0; }
     .recalbox-tuile .rb-ligne b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .recalbox-tuile .rb-doux { opacity: .7; }
+    .recalbox-tuile .rb-detail > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .recalbox-tuile .rb-petit { font-size: 11px; }
     .recalbox-tuile .rb-repos { margin: 6px 0; }
     .recalbox-tuile .rb-volume { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
@@ -58,6 +73,10 @@
     .recalbox-tuile .rb-case { background: rgba(127, 127, 127, .12); border-radius: 4px; padding: 5px 7px; }
     .recalbox-tuile .rb-case span { display: block; font-size: 10px; }
     .recalbox-tuile .rb-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .recalbox-tuile .rb-ligne-info { display: flex; align-items: baseline; gap: 7px; margin-top: 7px;
+      font-size: 11px; overflow: hidden; white-space: nowrap; }
+    .recalbox-tuile .rb-ligne-info b { font-size: 12px; }
+    .recalbox-tuile .rb-ligne-info > span:last-child { overflow: hidden; text-overflow: ellipsis; }
     .recalbox-tuile .rb-cache { display: none; }
   </style>
   <script>
@@ -93,6 +112,7 @@
                    .removeClass('joue menus eteinte')
                    .addClass(!enLigne ? 'eteinte' : (joue ? 'joue' : 'menus'));
         el('systeme').text(enLigne ? (v.systeme || '') : '');
+        el('systeme').toggleClass('rb-cache', !enLigne || !v.systeme);
 
         /* Sans jeu sélectionné, la place de la jaquette ne sert à rien : on
            laisse une ligne de texte à la place. */
@@ -134,6 +154,26 @@
         });
         montrer('bloc_mesures', mesures > 0);
 
+        /* Les défis, le matériel et les LEDs ne s'affichent que si leur
+           groupe est coché : sans commande, pas de valeur, pas de ligne. */
+        /* Sans clé d'API, les points restent à zéro et aucun défi n'est
+           connu : la ligne n'aurait rien à dire. */
+        var aDesDefis = enLigne && (parseInt(v.ra_points, 10) > 0 || (v.ra_dernier || '') !== '');
+        montrer('bloc_defis', aDesDefis);
+        if (aDesDefis) {
+          el('ra_points').text(v.ra_points + ' ' + v.l_points);
+          el('ra_dernier').text(v.ra_dernier || '');
+        }
+
+        var materiel = [];
+        if (enLigne && v.carte) { materiel.push(v.carte); }
+        if (enLigne && v.manettes !== undefined && v.manettes !== '') {
+          materiel.push(v.manettes + ' ' + v.l_manettes);
+        }
+        montrer('bloc_materiel', materiel.length > 0);
+        el('carte').text(materiel[0] || '');
+        el('manettes').text(materiel.length > 1 ? '· ' + materiel[1] : '');
+
         var boutons = 0;
         $.each(ids, function (logical, id) {
           var bouton = el('bouton_' + logical);
@@ -148,6 +188,9 @@
           }
         });
         montrer('bloc_actions', boutons > 0);
+
+        var ledsUtiles = enLigne && ids.leds_on !== undefined && ids.leds_on !== '';
+        montrer('bloc_leds', ledsUtiles);
       }
     };
 

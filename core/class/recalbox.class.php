@@ -1076,6 +1076,22 @@ class recalbox extends eqLogic
         if ($mdp !== '') {
             $this->setConfiguration('motdepasse', utils::encrypt($mdp));
         }
+
+        /* Jeedom dimensionne une tuile d'après le nombre de commandes, et la
+           nôtre n'en montre qu'une poignée : sans cela, elle s'étale sur une
+           hauteur vide. Ce calcul est ici, et non dans postSave, qui s'exécute
+           une fois l'équipement déjà écrit en base. L'utilisateur reste libre
+           de la redimensionner ensuite. */
+        if ($this->getDisplay('height', '') === '') {
+            $hauteur = 255;
+            foreach (array('materiel', 'leds', 'defis') as $groupe) {
+                if ($this->groupeActif($groupe)) {
+                    $hauteur += 26;
+                }
+            }
+            $this->setDisplay('width', '320px');
+            $this->setDisplay('height', $hauteur . 'px');
+        }
     }
 
     /**
@@ -1281,10 +1297,12 @@ class recalbox extends eqLogic
 
     /* Ce que la tuile affiche et suit en direct. */
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
-        'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre');
+        'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre',
+        'carte', 'manettes', 'ra_points', 'ra_dernier');
 
     /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */
-    const TUILE_ACTIONS = array('quitter_jeu', 'redemarrer_frontend', 'lancer_kodi', 'arreter');
+    const TUILE_ACTIONS = array('quitter_jeu', 'redemarrer_frontend', 'lancer_kodi', 'arreter',
+        'leds_on', 'leds_off', 'leds_clignoter');
 
     /**
      * La console sur un tableau de bord : ce qui tourne, sa jaquette, le
@@ -1311,6 +1329,8 @@ class recalbox extends eqLogic
             'u_temperature' => '°C',
             'u_cpu' => '%',
             'u_disque_libre' => 'Go',
+            'l_points' => __('points', __FILE__),
+            'l_manettes' => __('manettes', __FILE__),
         );
         $abonnements = array();
         foreach (self::TUILE_INFOS as $logical) {

@@ -1083,10 +1083,10 @@ class recalbox extends eqLogic
            une fois l'équipement déjà écrit en base. L'utilisateur reste libre
            de la redimensionner ensuite. */
         if ($this->getDisplay('height', '') === '') {
-            $hauteur = 255;
-            foreach (array('materiel', 'leds', 'defis') as $groupe) {
+            $hauteur = 222;
+            foreach (array('materiel' => 19, 'leds' => 28, 'defis' => 19) as $groupe => $place) {
                 if ($this->groupeActif($groupe)) {
-                    $hauteur += 26;
+                    $hauteur += $place;
                 }
             }
             $this->setDisplay('width', '320px');
@@ -1298,11 +1298,63 @@ class recalbox extends eqLogic
     /* Ce que la tuile affiche et suit en direct. */
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
         'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre',
-        'carte', 'manettes', 'ra_points', 'ra_dernier');
+        'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise');
 
     /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */
     const TUILE_ACTIONS = array('quitter_jeu', 'redemarrer_frontend', 'lancer_kodi', 'arreter',
         'leds_on', 'leds_off', 'leds_clignoter');
+
+    /**
+     * Une petite courbe des dernières heures, en points pour un polyline.
+     *
+     * Une valeur seule ne dit pas grand-chose : 58 °C, est-ce que ça monte ?
+     * L'historique de Jeedom répond, et tient dans seize pixels de haut.
+     */
+    private function courbe($_logical, $_heures = 4, $_points = 40)
+    {
+        $cmd = $this->getCmd('info', $_logical);
+        if (!is_object($cmd) || !$cmd->getIsHistorized()) {
+            return '';
+        }
+        $valeurs = array();
+        try {
+            $historique = history::all($cmd->getId(),
+                date('Y-m-d H:i:s', strtotime('-' . (int) $_heures . ' hour')),
+                date('Y-m-d H:i:s'));
+        } catch (Exception $e) {
+            return '';
+        }
+        foreach ((array) $historique as $point) {
+            $valeur = $point->getValue();
+            if (is_numeric($valeur)) {
+                $valeurs[] = (float) $valeur;
+            }
+        }
+        if (count($valeurs) < 3) {
+            return '';
+        }
+        /* Trop de points pour cent pixels de large : on n'en garde qu'un sur n. */
+        if (count($valeurs) > $_points) {
+            $pas = count($valeurs) / $_points;
+            $reduites = array();
+            for ($i = 0; $i < $_points; $i++) {
+                $reduites[] = $valeurs[(int) floor($i * $pas)];
+            }
+            $valeurs = $reduites;
+        }
+        $min = min($valeurs);
+        $max = max($valeurs);
+        /* Une courbe plate se dessine au milieu, pas collée en haut. */
+        $amplitude = ($max - $min) > 0.001 ? ($max - $min) : 1;
+        $dernier = count($valeurs) - 1;
+        $points = array();
+        foreach ($valeurs as $i => $valeur) {
+            $x = $dernier > 0 ? round(100 * $i / $dernier, 1) : 0;
+            $y = round(20 - 18 * ($valeur - $min) / $amplitude, 1);
+            $points[] = $x . ',' . ($max - $min > 0.001 ? $y : 11);
+        }
+        return implode(' ', $points);
+    }
 
     /**
      * La console sur un tableau de bord : ce qui tourne, sa jaquette, le
@@ -1352,6 +1404,10 @@ class recalbox extends eqLogic
             $ids[$logical] = (is_object($cmd) && $cmd->getIsVisible()) ? (string) $cmd->getId() : '';
         }
         $rafraichir = $this->getCmd('action', 'rafraichir');
+
+        foreach (array('temperature', 'cpu') as $logical) {
+            $replace['#courbe_' . $logical . '#'] = $this->courbe($logical);
+        }
 
         $json = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE;
         $replace['#rb_valeurs#'] = json_encode($valeurs, $json);

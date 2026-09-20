@@ -7,6 +7,7 @@
     <a href="#eqLink#" class="reportModeHidden">#name_display# <span class="object_name">#object_name#</span></a>
   </div>
   <div class="rb-corps">
+    <div class="rb-fond" data-rb="fond"></div>
     <div class="rb-tete">
       <span class="rb-badge" data-rb="badge"></span>
     </div>
@@ -25,9 +26,22 @@
     </div>
     <div class="rb-doux rb-repos" data-rb="bloc_message"></div>
     <div class="rb-cases" data-rb="bloc_mesures">
-      <div class="rb-case"><span class="rb-doux">{{Température}}</span><b data-rb="temperature"></b></div>
-      <div class="rb-case"><span class="rb-doux">{{Processeur}}</span><b data-rb="cpu"></b></div>
-      <div class="rb-case"><span class="rb-doux">{{Espace libre}}</span><b data-rb="disque_libre"></b></div>
+      <div class="rb-case">
+        <span class="rb-doux">{{Température}}</span><b data-rb="temperature"></b>
+        <svg class="rb-courbe" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
+          <polyline data-rb="courbe_temperature" points="#courbe_temperature#"/>
+        </svg>
+      </div>
+      <div class="rb-case">
+        <span class="rb-doux">{{Processeur}}</span><b data-rb="cpu"></b>
+        <svg class="rb-courbe" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
+          <polyline data-rb="courbe_cpu" points="#courbe_cpu#"/>
+        </svg>
+      </div>
+      <div class="rb-case rb-disque">
+        <span class="rb-doux">{{Espace libre}}</span><b data-rb="disque_libre"></b>
+        <div class="rb-jauge rb-jauge-fine"><div data-rb="jauge_disque"></div></div>
+      </div>
     </div>
     <div class="rb-ligne-info" data-rb="bloc_defis">
       <span class="rb-doux">{{Défis}}</span>
@@ -78,6 +92,22 @@
     .recalbox-tuile .rb-ligne-info b { font-size: 12px; }
     .recalbox-tuile .rb-ligne-info > span:last-child { overflow: hidden; text-overflow: ellipsis; }
     .recalbox-tuile .rb-cache { display: none; }
+    .recalbox-tuile .rb-corps { position: relative; }
+    .recalbox-tuile .rb-fond { position: absolute; inset: 0; z-index: 0; opacity: .1;
+      background-size: cover; background-position: center; filter: blur(6px) saturate(1.4);
+      pointer-events: none; }
+    /* Un voile, sans quoi un titre de jeu bien contrasté vient concurrencer
+       le texte de la tuile. */
+    .recalbox-tuile .rb-fond::after { content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,.25), rgba(0,0,0,.6)); }
+    .recalbox-tuile .rb-corps > *:not(.rb-fond) { position: relative; z-index: 1; }
+    .recalbox-tuile .rb-case { position: relative; overflow: hidden; }
+    .recalbox-tuile .rb-courbe { display: block; width: 100%; height: 16px; margin-top: 3px; }
+    .recalbox-tuile .rb-courbe polyline { fill: none; stroke: #378add; stroke-width: 1.6;
+      stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+    .recalbox-tuile .rb-case:nth-child(2) .rb-courbe polyline { stroke: #57ab7d; }
+    .recalbox-tuile .rb-jauge-fine { height: 4px; margin-top: 7px; }
+    .recalbox-tuile .rb-jauge-fine > div { background: #e6a63f; }
   </style>
   <script>
     window.recalboxTuile = window.recalboxTuile || {
@@ -142,6 +172,13 @@
           el('volume').text(volume + ' %');
         }
 
+        /* La jaquette sert aussi de fond : la tuile prend les couleurs du
+           jeu sans que le texte devienne illisible. */
+        el('fond').css('background-image', (aUnJeu && v.image)
+          ? 'url(plugins/recalbox/core/php/recalbox.image.php?eqId=' + eqId
+            + '&v=' + encodeURIComponent(v.image) + ')'
+          : 'none');
+
         var mesures = 0;
         $.each(['temperature', 'cpu', 'disque_libre'], function (i, nom) {
           var valeur = v[nom];
@@ -153,6 +190,11 @@
           }
         });
         montrer('bloc_mesures', mesures > 0);
+
+        /* La part occupée du disque, en jauge : « 22 Go libres » ne dit pas
+           s'il en reste beaucoup. */
+        var occupe = parseFloat(v.disque_utilise);
+        el('jauge_disque').css('width', (isNaN(occupe) ? 0 : Math.max(0, Math.min(100, occupe))) + '%');
 
         /* Les défis, le matériel et les LEDs ne s'affichent que si leur
            groupe est coché : sans commande, pas de valeur, pas de ligne. */

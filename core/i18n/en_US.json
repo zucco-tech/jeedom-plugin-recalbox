@@ -83,6 +83,8 @@
         "Veuillez vérifier la configuration": "Please check the configuration",
         "Volume": "Volume",
         "Volume de la musique": "Music volume",
+        "manettes": "gamepads",
+        "points": "points",
         "Écran piloté": "Driven screen",
         "Émulateur": "Emulator",
         "État": "State",
@@ -217,5 +219,17 @@
         "Les défis": "Challenges",
         "Clé d'API RetroAchievements": "RetroAchievements API key",
         "Recalbox garde le pseudo du joueur ; les succès, eux, vivent sur RetroAchievements. Collez ici la clé d'API de votre compte — elle se trouve dans ses paramètres, sur le site — et le plugin lira les points, le classement et les derniers défis. Elle est stockée chiffrée.": "Recalbox keeps the player's name; the achievements themselves live on RetroAchievements. Paste your account's API key here — it sits in its settings, on the site — and the plugin will read the points, the ranking and the latest challenges. It is stored encrypted."
+    },
+    "plugins/recalbox/core/template/dashboard/recalbox.html": {
+        "Défis": "Challenges",
+        "Espace libre": "Free space",
+        "Frontend": "Frontend",
+        "LEDs": "LEDs",
+        "Processeur": "Processor",
+        "Quitter": "Quit",
+        "Rafraîchir": "Refresh",
+        "Température": "Temperature",
+        "Volume": "Volume",
+        "Éteindre": "Shut down"
     }
 }

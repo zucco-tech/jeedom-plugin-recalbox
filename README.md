@@ -152,6 +152,28 @@ console : le plugin se contentera de ses relevés.
 - Les scrapings, la gestion des ROMs et la configuration fine de la console
   restent l'affaire du gestionnaire web de Recalbox.
 
+## Publication
+
+Trois branches, dans cet ordre :
+
+| Branche | Ce qu'elle porte |
+| --- | --- |
+| `main` | Le travail en cours. C'est ici qu'on développe. |
+| `beta` | Ce qui part chez les testeurs. Le market Jeedom la sert aux installations réglées en bêta. |
+| `stable` | Ce qui part chez tout le monde. |
+
+Une version se promeut d'un cran à la fois, sans rien réécrire :
+
+```bash
+git checkout beta && git merge --ff-only main && git push origin beta
+# après les retours des testeurs
+git checkout stable && git merge --ff-only beta && git push origin stable
+```
+
+Le numéro de version de `plugin_info/info.json` et l'entrée de
+`docs/*/changelog.md` sont mis à jour sur `main` avant la promotion vers
+`beta`, jamais après.
+
 ## Licence
 
 GPL-3.0.

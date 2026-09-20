@@ -10,8 +10,8 @@ local network.
   uptime, Recalbox version, IP address.
 - **What Jeedom can ask of it**: shut down, reboot, quit the game, restart the
   frontend, launch Kodi, set the volume, launch a game.
-- **In real time**: a relay placed on the console listens to EmulationStation's
-  internal bus and tells Jeedom as soon as a game starts or stops.
+- **In real time**: Jeedom listens to EmulationStation's bus and knows as
+  soon as a game starts or stops, without waiting for the next poll.
 
 # Requirements
 
@@ -58,7 +58,7 @@ Four settings are enough:
 | Address | IP or network name of the console |
 | Password | The `root` account's, stored encrypted |
 | Poll every | Interval between two full polls, 10 s by default |
-| Real-time events | Places the relay on the console |
+| Real-time events | Listens to the console's event bus |
 
 **Test the connection** reports what the plugin finds at the other end:
 Recalbox version, presence of the event bus, of a way to call Jeedom back, and
@@ -89,7 +89,7 @@ A device can create about thirty commands. Groups decide what is shown:
 | Control | Shut down, reboot, restart the frontend, volume | ticked |
 | Cabinet hardware | Board, LEDs, gamepads, machine, patron flavour | ticked |
 | Cabinet LEDs | Turn on, turn off, colour, blink | unticked |
-| RetroAchievements challenges | Points, ranking, latest challenges | unticked |
+| RetroAchievements challenges | Points, ranking, latest challenges, Recalbox challenge of the month | unticked |
 | Kodi | Launch Kodi | unticked |
 | Driven screen | Brightness, turn the screen on and off | unticked |
 | SSH command | Runs on the console whatever it is given | unticked |
@@ -108,15 +108,20 @@ view unchanged.
 | State | Menus, Playing, Demo, Sleep, Kodi, Frontend stopped, Offline |
 | Game running | Binary, handy in a scenario |
 | Game, System, Emulator, Core, Game path | What is running or selected |
-| Box art | The game image, shown on the dashboard |
+| Box art | The game's box, shown on the dashboard |
+| Developer, Publisher, Genre, Region, Number of players, Favourite | What the frontend says about the game |
 | Last event | The frontend's last event (`rungame`, `endgame`, `sleep`…) |
 | Frontend running | EmulationStation is up |
 | Temperature, CPU load, Memory used | The state of the machine |
 | Free space, Disk used | On the `/recalbox/share` share |
 | Uptime, Recalbox version, Network name, IP address | |
 | Volume, Menu music, Music volume | As Recalbox recorded them |
+| Music playing | The track playing in the menus, title and artist |
 | Board | The cabinet's board, recognised by what it exposes: All-in-One, RGB Dual, JAMMA, JVS |
-| Driveable LEDs, Gamepads plugged, Machine | What the cabinet holds |
+| Driveable LEDs, Gamepads plugged, Gamepad details, Machine | What the cabinet holds |
+| Power supply | What the Raspberry Pi says about its current: a cabinet's most common failure |
+| Network, Update branch | Gigabit Ethernet, Wi-Fi and its SSID; stable, beta or alpha |
+| Systems installed, Games in the library | Counted once an hour |
 | Patron | The flavour of the support key, without the key itself |
 | Brightness | « Driven screen » group |
 
@@ -187,28 +192,47 @@ is doing. All of it is read again every quarter of an hour, and on demand with
 Without a key the group does nothing: the player's name and the account state
 are still read from the console.
 
-# The event relay
+# Real-time events
 
-Without it, a game that starts only shows up in Jeedom at the next poll. With
-it, it is immediate.
+Without them, a game that starts only shows up in Jeedom at the next poll.
+With them, it is immediate.
 
-EmulationStation publishes each of its events on an MQTT bus internal to the
-console, and [that bus only listens on
-127.0.0.1](https://wiki.recalbox.com/en/advanced-usage/scripts-on-emulationstation-events).
-Subscribing to it from Jeedom is impossible, so the plugin places on the
-console a fifty-line script,
+EmulationStation publishes each of its events — `rungame`, `endgame`,
+`sleep`, `shutdown`… — on an MQTT bus. The plugin has two ways in, and picks
+one on its own.
+
+## Jeedom subscribes directly
+
+On recent Recalbox versions that bus accepts connections from the network.
+Jeedom then subscribes to it itself: **nothing is placed on the console**,
+nothing to restart, nothing to maintain. The daemon log says so:
+
+```
+Arcade cabinet: console bus listening
+```
+
+The same bus also publishes the machine's temperature and load, every second.
+The plugin keeps one reading every fifteen seconds — twice as often as its own
+polls, and without opening an SSH session.
+
+## Otherwise, a relay on the console
+
+If the bus only answers locally — [as the Recalbox wiki
+documents](https://wiki.recalbox.com/en/advanced-usage/scripts-on-emulationstation-events)
+— the plugin places on the console a fifty-line script,
 `/recalbox/share/userscripts/jeedom-recalbox(permanent).sh`, which listens to
-the bus and calls Jeedom on every event. The `(permanent)` in its name asks
-the frontend to restart it at every boot.
+the bus on site and calls Jeedom on every event. The `(permanent)` in its name
+asks the frontend to restart it at every boot.
 
 That script carries a **token specific to this console**, not the plugin's API
 key: the `/recalbox/share` folder is shared over Samba without a password, and
 what sits there can be read from the whole network. The token allows one thing
 only — announcing this console's events.
 
-The **Reinstall** button rewrites the relay and restarts it right away. Untick
-**Real-time events** if you would rather put nothing on the console: the
-plugin will make do with its polls.
+The plugin removes that script by itself as soon as it can do without it. The
+**Reinstall** button rewrites it and restarts it right away. Untick
+**Real-time events** if you would rather Jeedom stuck to its polls: the script
+is then removed as well.
 
 # Security
 

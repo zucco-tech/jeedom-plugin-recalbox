@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2
+
+- Jeedom subscribes straight to the console's event bus when it allows it:
+  nothing is placed there any more, and a relay already in place is removed.
+  Temperature and load follow the bus, every fifteen seconds.
+- The music currently playing, named from Recalbox's playlist or from the
+  file's own tags.
+- The game in detail: developer, publisher, genre, region, number of players,
+  favourite — and the box art rather than the screenshot.
+- The Raspberry Pi's power supply, flagged on the tile when it weakens.
+- Gamepad names, network type, update branch, the Recalbox challenge of the
+  month, the number of systems and games.
+
 ## 1.1
 
 - Wake the console over the network, adaptive polling at rest, configurable games folder.

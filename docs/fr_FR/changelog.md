@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2
+
+- Jeedom écoute directement le bus d'événements de la console quand celle-ci
+  l'accepte : plus rien n'est déposé là-bas, et le relais déjà posé est
+  retiré. Température et charge suivent le bus, toutes les quinze secondes.
+- La musique en cours, nommée par la liste de lecture de Recalbox ou par les
+  étiquettes du fichier.
+- Le jeu en détail : développeur, éditeur, genre, région, nombre de joueurs,
+  favori — et la jaquette de boîte plutôt que la capture d'écran.
+- L'alimentation du Raspberry Pi, signalée sur la tuile quand elle faiblit.
+- Le nom des manettes, le type de réseau, la branche de mise à jour, le défi
+  Recalbox du mois, le nombre de systèmes et de jeux.
+
 ## 1.1
 
 - Allumer la console par le réseau, relevé adaptatif au repos, dossier des jeux réglable.

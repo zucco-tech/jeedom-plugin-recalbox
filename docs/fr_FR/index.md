@@ -9,8 +9,8 @@ Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
   temps de fonctionnement, version de Recalbox, adresse IP.
 - **Ce que Jeedom peut lui demander** : éteindre, redémarrer, quitter le jeu,
   redémarrer le frontend, lancer Kodi, régler le volume, lancer un jeu.
-- **En temps réel** : un relais posé sur la console écoute le bus interne
-  d'EmulationStation et prévient Jeedom dès qu'un jeu démarre ou s'arrête.
+- **En temps réel** : Jeedom écoute le bus d'EmulationStation et sait dès
+  qu'un jeu démarre ou s'arrête, sans attendre le relevé suivant.
 
 # Prérequis
 
@@ -59,7 +59,7 @@ Quatre réglages suffisent :
 | Adresse | IP ou nom réseau de la console |
 | Mot de passe | Celui du compte `root`, stocké chiffré |
 | Relevé toutes les | Intervalle entre deux relevés complets, 10 s par défaut |
-| Événements en temps réel | Pose le relais sur la console |
+| Événements en temps réel | Écoute le bus d'événements de la console |
 
 **Tester la connexion** dit ce que le plugin trouve au bout : version de
 Recalbox, présence du bus d'événements, de quoi rappeler Jeedom, et de l'outil
@@ -92,7 +92,7 @@ ce qui s'affiche :
 | Contrôle | Éteindre, redémarrer, relancer le frontend, volume | coché |
 | Matériel de la borne | Carte, LEDs, manettes, machine, niveau de patron | coché |
 | LEDs de la borne | Allumer, éteindre, couleur, clignotement | décoché |
-| Défis RetroAchievements | Points, classement, derniers défis | décoché |
+| Défis RetroAchievements | Points, classement, derniers défis, défi Recalbox du mois | décoché |
 | Kodi | Lancer Kodi | décoché |
 | Écran piloté | Luminosité, allumer et éteindre l'écran | décoché |
 | Commande SSH | Exécute sur la console le texte qu'on lui passe | décoché |
@@ -111,15 +111,20 @@ les fait réapparaître telles quelles.
 | État | Menus, Jeu en cours, Démonstration, Veille, Kodi, Frontend arrêté, Hors ligne |
 | Jeu en cours | Binaire, pratique pour un scénario |
 | Jeu, Système, Émulateur, Core, Chemin du jeu | Ce qui est lancé ou sélectionné |
-| Jaquette | L'image du jeu, affichée sur le dashboard |
+| Jaquette | La boîte du jeu, affichée sur le dashboard |
+| Développeur, Éditeur, Genre, Région, Nombre de joueurs, Favori | Ce que le frontend dit du jeu |
 | Dernier événement | Le dernier événement du frontend (`rungame`, `endgame`, `sleep`…) |
 | Frontend actif | EmulationStation tourne |
 | Température, Charge CPU, Mémoire utilisée | L'état de la machine |
 | Espace libre, Disque utilisé | Sur le partage `/recalbox/share` |
 | Temps de fonctionnement, Version Recalbox, Nom réseau, Adresse IP | |
 | Volume, Musique du menu, Volume de la musique | Tels que Recalbox les a enregistrés |
+| Musique en cours | Le morceau joué dans les menus, titre et artiste |
 | Carte | La carte de la borne, reconnue à ce qu'elle expose : All-in-One, RGB Dual, JAMMA, JVS |
-| LEDs pilotables, Manettes branchées, Machine | Ce que la borne a sous le capot |
+| LEDs pilotables, Manettes branchées, Détail des manettes, Machine | Ce que la borne a sous le capot |
+| Alimentation | Ce que le Raspberry Pi dit de son courant : la panne la plus courante d'une borne |
+| Réseau, Branche de mise à jour | Ethernet gigabit, Wi-Fi et son SSID ; stable, beta ou alpha |
+| Systèmes installés, Jeux dans la ludothèque | Comptés une fois par heure |
 | Patron | La saveur de la clé de soutien, sans la clé elle-même |
 | Luminosité | Groupe « écran piloté » |
 
@@ -192,28 +197,47 @@ site dit du joueur. Tout cela se relit au quart d'heure, et à la demande avec
 Sans clé, le groupe reste sans effet : le pseudo et l'état du compte, eux, se
 lisent quand même sur la console.
 
-# Le relais d'événements
+# Les événements en temps réel
 
-Sans lui, un jeu lancé n'apparaît dans Jeedom qu'au relevé suivant. Avec lui,
+Sans eux, un jeu lancé n'apparaît dans Jeedom qu'au relevé suivant. Avec eux,
 c'est immédiat.
 
-EmulationStation publie chacun de ses événements sur un bus MQTT interne à la
-console, et [ce bus n'écoute que sur
-127.0.0.1](https://wiki.recalbox.com/en/advanced-usage/scripts-on-emulationstation-events).
-Impossible de s'y abonner depuis Jeedom : le plugin dépose donc sur la console
-un script d'une cinquantaine de lignes,
+EmulationStation publie chacun de ses événements — `rungame`, `endgame`,
+`sleep`, `shutdown`… — sur un bus MQTT. Le plugin s'y prend de deux façons,
+et choisit tout seul.
+
+## Jeedom s'abonne directement
+
+Sur les Recalbox récentes, ce bus accepte les connexions venues du réseau.
+Jeedom s'y abonne alors lui-même : **rien n'est déposé sur la console**, rien
+à relancer, rien à entretenir. Le journal du démon le dit :
+
+```
+Borne arcade : bus de la console à l'écoute
+```
+
+Le même bus publie aussi la température et la charge de la machine, chaque
+seconde. Le plugin en retient une toutes les quinze secondes — deux fois plus
+souvent que ses propres relevés, et sans ouvrir de session SSH.
+
+## À défaut, un relais sur la console
+
+Si le bus ne répond qu'en local — [ce que documente le wiki de
+Recalbox](https://wiki.recalbox.com/en/advanced-usage/scripts-on-emulationstation-events)
+— le plugin dépose sur la console un script d'une cinquantaine de lignes,
 `/recalbox/share/userscripts/jeedom-recalbox(permanent).sh`, qui écoute le bus
-et appelle Jeedom à chaque événement. Le `(permanent)` de son nom demande au
-frontend de le relancer à chaque démarrage.
+sur place et appelle Jeedom à chaque événement. Le `(permanent)` de son nom
+demande au frontend de le relancer à chaque démarrage.
 
 Ce script porte un **jeton propre à cette console**, pas la clé d'API du
 plugin : le dossier `/recalbox/share` est partagé en Samba sans mot de passe,
 et ce qui s'y trouve est lisible de tout le réseau. Le jeton n'autorise qu'une
 chose, annoncer les événements de cette console.
 
-Le bouton **Réinstaller** réécrit le relais et le relance sans attendre.
-Décochez **Événements en temps réel** si vous préférez ne rien poser sur la
-console : le plugin se contentera de ses relevés.
+Le plugin retire ce script de lui-même dès qu'il peut se passer de lui. Le
+bouton **Réinstaller** le réécrit et le relance sans attendre. Décochez
+**Événements en temps réel** si vous préférez que Jeedom s'en tienne à ses
+relevés : le script est alors retiré, lui aussi.
 
 # Sécurité
 

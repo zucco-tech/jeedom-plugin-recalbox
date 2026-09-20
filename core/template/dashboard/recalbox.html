@@ -17,6 +17,7 @@
         <div class="rb-ligne"><b data-rb="jeu"></b></div>
         <div class="rb-doux rb-petit" data-rb="systeme"></div>
         <div class="rb-doux rb-petit" data-rb="emulateur"></div>
+        <div class="rb-doux rb-petit" data-rb="jeu_genre"></div>
         <div class="rb-volume" data-rb="bloc_volume">
           <span class="rb-doux">{{Volume}}</span>
           <div class="rb-jauge"><div data-rb="jauge"></div></div>
@@ -44,6 +45,10 @@
     <div class="rb-ligne-info" data-rb="bloc_materiel">
       <span class="rb-doux" data-rb="carte"></span>
       <span class="rb-doux" data-rb="manettes"></span>
+    </div>
+    <div class="rb-ligne-info rb-alerte" data-rb="bloc_alerte">
+      <i class="fas fa-plug"></i>
+      <span data-rb="alimentation"></span>
     </div>
     <div class="rb-touches" data-rb="bloc_touches"></div>
     <div class="rb-actions" data-rb="bloc_leds">
@@ -95,7 +100,10 @@
     .recalbox-tuile .rb-mesure { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
     .recalbox-tuile .rb-mesure b { font-weight: 500; white-space: nowrap; }
     .recalbox-tuile .rb-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-    .recalbox-tuile .rb-ligne-info { display: flex; align-items: baseline; gap: 7px; margin-top: 7px;
+    .recalbox-tuile .rb-alerte {
+  color: #e74c3c;
+}
+.rb-ligne-info { display: flex; align-items: baseline; gap: 7px; margin-top: 7px;
       font-size: 11px; overflow: hidden; white-space: nowrap; }
     .recalbox-tuile .rb-ligne-info b { font-size: 12px; }
     .recalbox-tuile .rb-ligne-info > span:last-child { overflow: hidden; text-overflow: ellipsis; }
@@ -221,6 +229,14 @@
         var occupe = parseFloat(v.disque_utilise);
         el('jauge_disque').css('width', (isNaN(occupe) ? 0 : Math.max(0, Math.min(100, occupe))) + '%');
 
+        /* Le genre du jeu, et le nombre de joueurs quand il dépasse un. */
+        var detail = [];
+        if (v.jeu_genre) { detail.push(v.jeu_genre); }
+        if (parseInt(v.jeu_joueurs, 10) > 1) {
+          detail.push(v.jeu_joueurs + ' ' + v.l_joueurs);
+        }
+        el('jeu_genre').text(enLigne ? detail.join(' · ') : '');
+
         /* La musique du menu, quand le frontend en joue une. */
         var musique = (v.musique_titre || '') !== '';
         montrer('bloc_musique', enLigne && musique);
@@ -245,6 +261,12 @@
         montrer('bloc_materiel', materiel.length > 0);
         el('carte').text(materiel[0] || '');
         el('manettes').text(materiel.length > 1 ? '· ' + materiel[1] : '');
+
+        /* L'alimentation ne se montre que lorsqu'elle va mal : une borne qui
+           redémarre sans raison est presque toujours mal alimentée. */
+        var alerte = enLigne && /^Alerte/.test(v.alimentation || '');
+        montrer('bloc_alerte', alerte);
+        if (alerte) { el('alimentation').text(v.alimentation); }
 
         /* Les touches, disposées comme sur le panneau : le stick, puis les
            six boutons en deux rangées décalées, et les touches de service

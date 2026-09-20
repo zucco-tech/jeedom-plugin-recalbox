@@ -3,8 +3,13 @@
     python3 tests/test_musique.py
 
 EmulationStation joue sa musique sans l'annoncer nulle part : on la lit
-dans les étiquettes du fichier qu'il garde ouvert. Deux formats, et une
-raison de préférer le premier :
+dans le fichier qu'il garde ouvert. Trois sources, dans cet ordre :
+
+  - la liste de lecture, quand le morceau vient de la playlist distante —
+    Recalbox met celle-ci en cache sous le md5 que sa liste annonce, et
+    l'entrée porte le titre et l'artiste ;
+
+puis, pour la musique rangée sur la borne, les étiquettes du fichier :
 
   - ID3v2, en tête de fichier, présent dès les premiers octets — donc
     lisible même pendant que la playlist distante se télécharge ;
@@ -15,6 +20,7 @@ Faute d'étiquette, le nom du fichier fait l'affaire — sauf pour le cache
 de la playlist, dont les fichiers portent un hachage muet.
 """
 import base64
+import json
 import os
 import struct
 import sys
@@ -59,6 +65,33 @@ def fin(titre, artiste):
     return base64.b64encode(b'\xff\xfb' * 64 + bloc)
 
 
+def entree(**champs):
+    return base64.b64encode(json.dumps(champs).encode())
+
+
+print('-- la liste de lecture --')
+verifie(R.musique_en_cours('', '', '', entree(name='Ken', artist='retrokid'))
+        == 'Ken — retrokid',
+        'titre et artiste, tels que la liste les donne')
+verifie(R.musique_en_cours('', '', '', entree(
+            name='16 Cartridge 1987 - Balrog Theme (Street Fighter 2)',
+            artist='Cartridge 1987'))
+        == 'Balrog Theme (Street Fighter 2) — Cartridge 1987',
+        'le numéro de piste et l’artiste répété en tête sont retirés')
+verifie(R.musique_en_cours('', '', '', entree(name='03 - Zelda', artist=''))
+        == 'Zelda',
+        'sans artiste, le titre nettoyé suffit')
+verifie(R.musique_en_cours('', '', '', entree(name='', artist='Cartridge 1987'))
+        == 'Cartridge 1987',
+        'sans titre, l’artiste vaut mieux que rien')
+verifie(R.musique_en_cours(fin('Étiquette', 'du fichier'), '',
+                           tete(3, cadre_v3(b'TIT2', 'De la tête')),
+                           entree(name='De la liste', artist=''))
+        == 'De la liste',
+        'la liste prime sur les étiquettes du fichier')
+verifie(R.musique_en_cours('', '', '', base64.b64encode(b'pas du json')) == '',
+        'une entrée abîmée ne fait pas planter la lecture')
+
 print('-- les étiquettes de tête --')
 verifie(R.musique_en_cours('', '', tete(3, cadre_v3(b'TALB', 'HeadBangers'),
                                         cadre_v3(b'TPE1', 'A_Rival'),
@@ -72,6 +105,9 @@ verifie(R.musique_en_cours('', '', tete(4, cadre_v4(b'TIT2', 'Chäteau'),
 verifie(R.musique_en_cours('', '', tete(3, cadre_v3(b'TIT2', 'Sans artiste')))
         == 'Sans artiste',
         'sans TPE1, le titre suffit')
+verifie(R.musique_en_cours('', '', tete(3, cadre_v3(b'TPE1', 'Cartridge 1987')))
+        == 'Cartridge 1987',
+        'sans TIT2 — cela arrive — l’artiste seul est affiché')
 
 print('-- la tête prime sur la fin --')
 verifie(R.musique_en_cours(fin('Vieux titre', 'Vieil artiste'), '',

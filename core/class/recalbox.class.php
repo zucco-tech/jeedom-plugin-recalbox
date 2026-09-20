@@ -63,6 +63,12 @@ class recalbox extends eqLogic
         'core'              => array('Core', 'string', '', 0, 'jeu'),
         'chemin_rom'        => array('Chemin du jeu', 'string', '', 0, 'jeu'),
         'image'             => array('Jaquette', 'string', '', 0, 'jeu'),
+        'jeu_developpeur'   => array('Développeur du jeu', 'string', '', 0, 'jeu'),
+        'jeu_editeur'       => array('Éditeur du jeu', 'string', '', 0, 'jeu'),
+        'jeu_genre'         => array('Genre du jeu', 'string', '', 0, 'jeu'),
+        'jeu_region'        => array('Région du jeu', 'string', '', 0, 'jeu'),
+        'jeu_joueurs'       => array('Nombre de joueurs', 'numeric', '', 0, 'jeu'),
+        'jeu_favori'        => array('Jeu en favori', 'binary', '', 0, 'jeu'),
         'dernier_evenement' => array('Dernier événement', 'string', '', 0, 'jeu'),
         'frontend'          => array('Frontend actif', 'binary', '', 0, 'jeu'),
         'temperature'       => array('Température', 'numeric', '°C', 1, 'mesures'),
@@ -82,6 +88,12 @@ class recalbox extends eqLogic
         'carte'             => array('Carte', 'string', '', 0, 'materiel'),
         'leds'              => array('LEDs pilotables', 'numeric', '', 0, 'materiel'),
         'manettes'          => array('Manettes branchées', 'numeric', '', 0, 'materiel'),
+        'manettes_noms'     => array('Détail des manettes', 'string', '', 0, 'materiel'),
+        'alimentation'      => array('Alimentation', 'string', '', 0, 'materiel'),
+        'reseau'            => array('Réseau', 'string', '', 0, 'materiel'),
+        'maj_branche'       => array('Branche de mise à jour', 'string', '', 0, 'materiel'),
+        'systemes'          => array('Systèmes installés', 'numeric', '', 0, 'materiel'),
+        'jeux'              => array('Jeux dans la ludothèque', 'numeric', '', 0, 'materiel'),
         'modele'            => array('Machine', 'string', '', 0, 'materiel'),
         'patron'            => array('Patron', 'string', '', 0, 'materiel'),
         'leds_luminosite'   => array('Luminosité des LEDs', 'numeric', '%', 0, 'leds'),
@@ -95,6 +107,7 @@ class recalbox extends eqLogic
         'ra_dernier'        => array('Dernier défi', 'string', '', 0, 'defis'),
         'ra_progression'    => array('Défis du jeu', 'numeric', '%', 0, 'defis'),
         'ra_statut'         => array('En train de', 'string', '', 0, 'defis'),
+        'defi_mois'         => array('Défi Recalbox du mois', 'string', '', 0, 'defis'),
     );
 
     /* Les commandes action.
@@ -1425,7 +1438,7 @@ class recalbox extends eqLogic
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
         'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre',
         'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise', 'leds_couleurs',
-        'musique_titre');
+        'musique_titre', 'jeu_genre', 'jeu_joueurs', 'alimentation');
 
     /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */
     const TUILE_ACTIONS = array('quitter_jeu', 'redemarrer_frontend', 'lancer_kodi', 'arreter',
@@ -1510,6 +1523,7 @@ class recalbox extends eqLogic
             'u_disque_libre' => 'Go',
             'l_points' => __('points', __FILE__),
             'l_manettes' => __('manettes', __FILE__),
+            'l_joueurs' => __('joueurs', __FILE__),
         );
         $abonnements = array();
         foreach (self::TUILE_INFOS as $logical) {

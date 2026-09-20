@@ -232,7 +232,7 @@ sendVarToJS('recalbox_aucune', count($eqLogics) === 0 ? 1 : 0);
               </div>
               <div class="form-group">
                 <label class="col-sm-4 control-label">{{Événements en temps réel}}
-                  <sup><i class="fas fa-question-circle tooltips" title="{{Installe sur la console un petit script qui écoute le bus interne d'EmulationStation et prévient Jeedom dès qu'un jeu démarre ou s'arrête. Sans lui, les changements ne se voient qu'au relevé suivant.}}"></i></sup>
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Jeedom écoute le bus d'EmulationStation et sait dès qu'un jeu démarre ou s'arrête, sans attendre le relevé suivant. Il s'y abonne directement quand la console le permet ; sinon il dépose là-bas un petit script qui lui répète les événements. Le bouton réinstalle ce script si besoin.}}"></i></sup>
                 </label>
                 <div class="col-sm-8" style="padding-top:7px;">
                   <input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="relais" checked/>

@@ -33,6 +33,8 @@ etat=""" + b64
 
 c = R.Console.__new__(R.Console)
 c.etiquette = 'test'; c.cpu_precedent = None; c.precedent = {}
+# Sans bus à l'écoute, le relevé reste la seule source des mesures.
+c.bus = None
 envoyes = []
 class FauxJeedom:
     def signaler(self, eq, v): envoyes.append((eq, v))

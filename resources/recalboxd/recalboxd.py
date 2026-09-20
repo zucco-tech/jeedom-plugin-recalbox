@@ -9,7 +9,9 @@ avec elle. Deux sources d'information, complémentaires :
   - un relevé périodique (par défaut toutes les 10 s) : une seule commande
     shell rapporte d'un coup l'état du frontend (/tmp/es_state.inf), la
     température, la charge, la mémoire, le disque, le volume et la version ;
-  - un relais posé sur la console, qui écoute le bus MQTT local
+  - le bus MQTT de la console, écouté directement quand il accepte les
+    connexions distantes — c'est le cas des Recalbox récentes ;
+  - à défaut, un relais posé sur la console, qui écoute le bus en local
     d'EmulationStation et poste chaque événement à Jeedom au moment où il
     arrive. Mosquitto n'écoute que sur 127.0.0.1 côté Recalbox : c'est
     pourquoi le relais doit vivre là-bas, et pas ici.
@@ -39,6 +41,8 @@ import time
 import urllib.request
 
 import paramiko
+
+import bus as bus_mqtt
 
 log = logging.getLogger('recalbox')
 
@@ -187,6 +191,14 @@ ORDRE_LEDS_CLIGNOTER = r"""
 # SSH. On lit donc les lignes de commande dans /proc, en une fois, et on y
 # cherche des motifs. Les crochets ([e]mulationstation) empêchent le grep de
 # se trouver lui-même.
+# Compter les jeux demande de lire toutes les gamelists : plusieurs secondes
+# sur une ludothèque fournie. On ne le fait pas à chaque relevé.
+LUDOTHEQUE = r'''
+echo "systemes=$(ls -1 @ROMS@ 2>/dev/null | wc -l)"
+echo "jeux=$(grep -ch "<game" @ROMS@/*/gamelist.xml 2>/dev/null | awk '{t+=$1} END {print t+0}')"
+'''
+
+
 COLLECTE = r'''
 PS=$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' '\n' | grep -v __jeedom)
 __jeedom_presence() { echo "$PS" | grep -c "$1" ; }
@@ -234,6 +246,15 @@ echo "musique_fichier=$MUS"
 # Les étiquettes de tête, elles, sont là dès les premiers octets : un morceau
 # encore en cours de téléchargement n'a pas encore sa fin.
 [ -n "$MUS" ] && echo "musique_tete=$(head -c 1400 "$MUS" 2>/dev/null | b64 | tr -d '\n')"
+# La playlist distante nomme ses fichiers d'après le md5 que sa liste
+# annonce : l'entrée correspondante porte le titre, l'artiste et l'album,
+# là où le fichier lui-même n'a parfois aucune étiquette de titre.
+case "$MUS" in
+  */.cache/*)
+    LISTE="${MUS%/.cache/*}/.list"
+    [ -f "$LISTE" ] && echo "musique_liste=$(tr '\n' ' ' < "$LISTE" | sed 's/},{/}\n{/g' | grep -F "\"${MUS##*/}\"" | head -1 | b64 | tr -d '\n')"
+    ;;
+esac
 # Toutes les LEDs d'un coup : un seul grep plutôt que trois lectures
 # par bouton, et les retours à la ligne aplatis pour tenir sur une ligne.
 echo "leds_etat=$(grep -H '' /sys/class/leds/aio_*/brightness /sys/class/leds/aio_*/multi_intensity 2>/dev/null | tr '\n' ';')"
@@ -244,6 +265,20 @@ echo "ra_pseudo=$(grep -E '^[ ]*global\.retroachievements\.username[ ]*=' @CONF@
 echo "ra_hardcore=$(grep -E '^[ ]*global\.retroachievements\.hardcore[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
 echo "leds=$LEDS"
 echo "manettes=$(ls /dev/input/js* 2>/dev/null | wc -l)"
+# Le nom des manettes : « AllInOneP1 », « 8BitDo SN30 Pro »… Le bouton
+# d'alimentation et les prises HDMI sont aussi des entrées : on les écarte.
+echo "manettes_noms=$(grep -E '^N: Name' /proc/bus/input/devices 2>/dev/null | cut -d'"' -f2 | grep -viE 'hdmi|pwr_button|power button|headset|gpio' | tr '\n' '|')"
+# L'alimentation du Pi. Le bit 0 dit « sous-tension maintenant », le bit 1
+# « bridé par la chaleur », et les bits 16-17 gardent la trace des
+# incidents depuis le démarrage. C'est la panne la plus courante d'une
+# borne, et la plus difficile à voir de loin.
+echo "throttled=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
+echo "reseau=$(ip -o -4 route get 1.1.1.1 2>/dev/null | grep -oE 'dev [a-z0-9]+' | cut -d' ' -f2)"
+echo "reseau_debit=$(cat /sys/class/net/$(ip -o -4 route get 1.1.1.1 2>/dev/null | grep -oE 'dev [a-z0-9]+' | cut -d' ' -f2)/speed 2>/dev/null)"
+echo "ssid=$(iwgetid -r 2>/dev/null)"
+echo "maj_branche=$(grep -E '^[ ]*updates\.type[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "maj_active=$(grep -E '^[ ]*updates\.enabled[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "defi_mois=$(grep -E '^[ ]*challenges\.lastannounced[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
 echo "modele=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
 # Le niveau de patron tient dans la saveur de la clé ; la clé elle-même n'a
 # rien à faire dans Jeedom.
@@ -260,7 +295,30 @@ echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 # Le script de palette de Recalbox, lui, écrit ses couleurs dans l'ordre
 # « 3 4 5 1 2 6 » : c'est sa façon de ranger la palette, pas le câblage de la
 # carte. Suivre cet ordre à la lecture décalerait les touches.
+# Le sujet s'écrit sans barre oblique initiale, mais la documentation de
+# Recalbox en montre une : on écoute les deux, un abonnement de plus ne coûte
+# rien et aucun événement ne se perd.
+ETATS_ANNONCES = {
+    'shutdown': {'etat': 'Extinction'},
+    'reboot': {'etat': 'Redémarrage'},
+    'quit': {'etat': 'Frontend arrêté'},
+    'sleep': {'etat': 'Veille'},
+}
+
+SUJETS = ('Recalbox/EmulationStation/Event', '/Recalbox/EmulationStation/Event',
+          'Recalbox/WebAPI/SystemInfo')
+
+# Le bus publie ses mesures chaque seconde : Jeedom n'a pas besoin de les
+# recevoir à ce rythme, et son historique encore moins. On n'en retient
+# qu'une toutes les quinze secondes — deux fois plus souvent que le relevé
+# par SSH, et la température d'une machine ne saute pas en quinze secondes.
+REPOS_MESURES = 15
+
 ORDRE_BOUTONS = ('b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'select', 'start')
+
+
+MOIS = ('janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
+        'août', 'septembre', 'octobre', 'novembre', 'décembre')
 
 
 COMPOSANTES = ('red', 'green', 'blue')
@@ -326,7 +384,37 @@ def _texte_id3v2(bloc, cadre):
     return ''
 
 
-def musique_en_cours(tag_b64, chemin='', tete_b64=''):
+def _titre_liste(entree_b64):
+    """Le morceau tel que la liste de lecture le décrit.
+
+    Recalbox met sa playlist en cache sous le md5 que sa liste annonce ;
+    l'entrée dit le titre et l'artiste, même quand le fichier n'a pas
+    d'étiquette de titre. Les titres y sont souvent numérotés et préfixés
+    du nom de l'artiste : « 16 Cartridge 1987 - Balrog Theme » devient
+    « Balrog Theme — Cartridge 1987 ».
+    """
+    if not entree_b64:
+        return ''
+    try:
+        entree = json.loads(base64.b64decode(entree_b64).decode('utf-8', 'replace'))
+    except Exception:
+        return ''
+    titre = (entree.get('name') or '').strip()
+    artiste = (entree.get('artist') or '').strip()
+    if not titre:
+        return artiste
+    titre = re.sub(r'^\d{1,3}[\s.\-_]+', '', titre)
+    if artiste:
+        titre = re.sub(r'^' + re.escape(artiste) + r'\s*[-–—]\s*', '', titre)
+    titre = titre.strip(' -–—')
+    if not titre:
+        return artiste
+    if artiste and artiste.lower() not in titre.lower():
+        return titre + ' — ' + artiste
+    return titre
+
+
+def musique_en_cours(tag_b64, chemin='', tete_b64='', liste_b64=''):
     """
     Le titre joué, lu dans les étiquettes du fichier.
 
@@ -336,7 +424,13 @@ def musique_en_cours(tag_b64, chemin='', tete_b64=''):
     sauf pour la playlist distante, dont les fichiers sont nommés par un
     hachage qui ne dirait rien à personne.
     """
-    # Les étiquettes de tête d'abord : un morceau en cours de téléchargement
+    # La liste de lecture d'abord : c'est la seule source qui nomme à coup
+    # sûr un morceau de la playlist distante.
+    depuis_liste = _titre_liste(liste_b64)
+    if depuis_liste:
+        return depuis_liste
+
+    # Puis les étiquettes de tête : un morceau en cours de téléchargement
     # n'a pas encore sa fin, et donc pas d'ID3v1.
     if tete_b64:
         try:
@@ -344,9 +438,11 @@ def musique_en_cours(tag_b64, chemin='', tete_b64=''):
         except Exception:
             tete = b''
         titre = _texte_id3v2(tete, b'TIT2')
+        artiste = _texte_id3v2(tete, b'TPE1')
         if titre:
-            artiste = _texte_id3v2(tete, b'TPE1')
             return titre + (' — ' + artiste if artiste else '')
+        if artiste:
+            return artiste
 
     if tag_b64:
         try:
@@ -368,6 +464,74 @@ def musique_en_cours(tag_b64, chemin='', tete_b64=''):
     if nom and not re.fullmatch(r'[0-9a-f]{16,}', nom):
         return os.path.splitext(nom)[0]
     return ''
+
+
+# Ce que le Pi met dans get_throttled : les bits bas disent l'instant, les
+# bits hauts gardent la trace depuis le démarrage.
+ENNUIS = ((0, 'sous-tension'), (1, 'bridé par la chaleur'),
+          (2, 'fréquence limitée'), (3, 'trop chaud'))
+
+
+def etat_alimentation(brut):
+    """Ce que vaut l'alimentation, en français.
+
+    Une borne qui redémarre sans raison est presque toujours une borne mal
+    alimentée : le Pi le sait et le dit, encore faut-il le lui demander.
+    """
+    brut = (brut or '').strip()
+    if not brut:
+        return ''
+    try:
+        drapeaux = int(brut, 16)
+    except ValueError:
+        return ''
+    if drapeaux == 0:
+        return 'Correcte'
+    maintenant = [texte for bit, texte in ENNUIS if drapeaux & (1 << bit)]
+    if maintenant:
+        return 'Alerte : ' + ', '.join(maintenant)
+    autrefois = [texte for bit, texte in ENNUIS if drapeaux & (1 << (bit + 16))]
+    if autrefois:
+        return 'Correcte, mais a déjà été ' + autrefois[0] + ' depuis le démarrage'
+    return 'Correcte'
+
+
+def lire_genre(brut):
+    """Le genre du jeu, débarrassé de ses redites.
+
+    Le frontend le donne du plus large au plus précis, virgule après
+    virgule : « Action,Sport / Multisports,Sport ». On garde les termes qui
+    apportent quelque chose.
+    """
+    morceaux = [m.strip() for m in (brut or '').split(',') if m.strip()]
+    gardes = []
+    for morceau in morceaux:
+        if any(morceau.lower() in autre.lower() for autre in morceaux if autre != morceau):
+            continue
+        if morceau not in gardes:
+            gardes.append(morceau)
+    return ' · '.join(gardes)
+
+
+def defi_du_mois(brut):
+    """Le défi Recalbox annoncé, lisible.
+
+    Il s'écrit « 2026-08-blazstar-t1 » : une année, un mois, un jeu, un
+    palier.
+    """
+    morceaux = (brut or '').strip().split('-')
+    if len(morceaux) < 3:
+        return (brut or '').strip()
+    annee, mois, jeu = morceaux[0], morceaux[1], morceaux[2]
+    palier = morceaux[3] if len(morceaux) > 3 else ''
+    try:
+        quand = MOIS[int(mois) - 1] + ' ' + annee
+    except (ValueError, IndexError):
+        quand = annee
+    lecture = jeu.replace('_', ' ').title() + ' — ' + quand
+    if palier.startswith('t') and palier[1:].isdigit():
+        lecture += ' (palier %s)' % palier[1:]
+    return lecture
 
 
 def couleurs_leds(brut, annonce=None):
@@ -718,6 +882,13 @@ class Console:
         self.mac = str(config.get('mac') or '').strip()
         # Une borne peut ranger ses jeux ailleurs : sur un disque, un partage.
         self.roms = str(config.get('roms') or '').strip().rstrip('/') or CHEMIN_ROMS
+        # Quand recompter les jeux : tout de suite à la première session.
+        self.compte_ludotheque = 0
+        # Le bus de la console, quand elle le laisse écouter de loin.
+        self.bus = None
+        self.evenement_bus = None
+        self.relais_en_place = None
+        self.mesures_bus = 0.0
         self.en_jeu = False
         self.relais_voulu = bool(int(config.get('relais') or 0))
         self.jeton = str(config.get('jeton') or '')
@@ -754,6 +925,7 @@ class Console:
     def arreter(self):
         self.fin.set()
         self.reveil.set()
+        self.arreter_bus()
         self._fermer()
 
     def _fermer(self):
@@ -845,20 +1017,39 @@ class Console:
 
     def _session(self):
         """Relevés en boucle, tant que la connexion tient."""
-        self._poser_relais()
+        self._ecouter_bus()
+        self._regler_relais()
+        self.compte_ludotheque = 0
         while not self.fin.is_set():
             code, sortie = self.executer_shell(COLLECTE)
             if code != 0 and not sortie.strip():
                 raise RuntimeError('relevé sans réponse')
             brut = lire_collecte(sortie)
+            # La ludothèque se compte à la première connexion, puis une fois
+            # par heure : lire cent soixante gamelists prend du temps, et un
+            # jeu ne s'ajoute pas tout seul entre deux relevés.
+            if time.time() >= self.compte_ludotheque:
+                code_l, sortie_l = self.executer_shell(
+                    LUDOTHEQUE.replace('@ROMS@', self.roms), timeout=120)
+                if code_l == 0:
+                    brut.update(lire_collecte(sortie_l))
+                self.compte_ludotheque = time.time() + 3600
             valeurs = self._traduire(brut)
             self.en_jeu = valeurs.get('jeu_en_cours') == 1
+            attendu = self.evenement_bus
+            if attendu:
+                self.evenement_bus = None
+                valeurs['dernier_evenement'] = attendu
+                valeurs.update(ETATS_ANNONCES.get(attendu, {}))
             self._changer(valeurs)
-            if self.relais_voulu and brut.get('relais', '0') == '0':
-                # Le frontend a redémarré, ou quelqu'un a tué le script.
-                self._lancer_relais()
+            self._regler_relais(brut)
             self.reveil.wait(self.intervalle if self.en_jeu else self.intervalle_repos)
             self.reveil.clear()
+
+    def arreter_bus(self):
+        if self.bus is not None:
+            self.bus.arreter()
+            self.bus = None
 
     def _hors_ligne(self):
         """Une console éteinte ne garde pas l'affichage de sa dernière partie."""
@@ -875,6 +1066,12 @@ class Console:
             'core': '',
             'chemin_rom': '',
             'image': '',
+            'jeu_developpeur': '',
+            'jeu_editeur': '',
+            'jeu_genre': '',
+            'jeu_region': '',
+            'jeu_joueurs': 0,
+            'jeu_favori': 0,
         })
 
     def _traduire(self, brut):
@@ -910,7 +1107,18 @@ class Console:
         valeurs['emulateur'] = etat_es.get('Emulator', '')
         valeurs['core'] = etat_es.get('Core', '')
         valeurs['chemin_rom'] = etat_es.get('GamePath', '')
-        valeurs['image'] = etat_es.get('ImagePath', '') or etat_es.get('ThumbnailPath', '')
+        # La boîte plutôt que la capture : c'est ce qu'on reconnaît d'un jeu.
+        valeurs['image'] = (etat_es.get('BoxPath', '') or etat_es.get('ImagePath', '')
+                            or etat_es.get('ThumbnailPath', ''))
+        valeurs['jeu_developpeur'] = etat_es.get('Developer', '')
+        valeurs['jeu_editeur'] = etat_es.get('Publisher', '')
+        valeurs['jeu_genre'] = lire_genre(etat_es.get('Genre', ''))
+        # « eu,us » se lit mal : on l'écrit comme on le dirait.
+        regions = [r.strip().upper() for r in (etat_es.get('Region') or '').split(',') if r.strip()]
+        valeurs['jeu_region'] = ' · '.join(regions)
+        joueurs = nombre(etat_es.get('Players'))
+        valeurs['jeu_joueurs'] = int(joueurs) if joueurs is not None else 0
+        valeurs['jeu_favori'] = 1 if (etat_es.get('Favorite') or '0').strip() == '1' else 0
 
         for cle, logical in (('version', 'version'), ('hostname', 'hostname'), ('ip', 'ip'),
                              ('carte', 'carte'), ('modele', 'modele')):
@@ -922,6 +1130,45 @@ class Console:
             nombre_lu = nombre(brut.get(cle))
             if nombre_lu is not None:
                 valeurs[cle] = int(nombre_lu)
+
+        if brut.get('manettes_noms') is not None:
+            noms = [n.strip() for n in brut['manettes_noms'].split('|') if n.strip()]
+            valeurs['manettes_noms'] = ', '.join(noms)
+
+        if brut.get('throttled') is not None:
+            valeurs['alimentation'] = etat_alimentation(brut['throttled'])
+
+        if brut.get('reseau') is not None:
+            interface = brut['reseau'].strip()
+            debit = nombre(brut.get('reseau_debit'))
+            ssid = (brut.get('ssid') or '').strip()
+            if not interface:
+                lecture = ''
+            elif ssid:
+                lecture = 'Wi-Fi (%s)' % ssid
+            elif interface.startswith('wl'):
+                lecture = 'Wi-Fi'
+            elif debit and debit >= 1000:
+                lecture = 'Ethernet gigabit'
+            elif debit:
+                lecture = 'Ethernet %d Mb/s' % int(debit)
+            else:
+                lecture = 'Ethernet'
+            valeurs['reseau'] = lecture
+
+        if brut.get('maj_branche') is not None:
+            branche = brut['maj_branche'].strip()
+            actives = (brut.get('maj_active') or '1').strip() != '0'
+            valeurs['maj_branche'] = (branche.title() if branche else '') + \
+                ('' if actives else ' (désactivées)')
+
+        if brut.get('defi_mois') is not None:
+            valeurs['defi_mois'] = defi_du_mois(brut['defi_mois'])
+
+        for cle in ('systemes', 'jeux'):
+            compte = nombre(brut.get(cle))
+            if compte is not None:
+                valeurs[cle] = int(compte)
 
         if brut.get('patron') is not None:
             saveur = brut['patron'].strip()
@@ -973,7 +1220,8 @@ class Console:
         if brut.get('musique_fichier') is not None:
             valeurs['musique_titre'] = musique_en_cours(brut.get('musique_tag'),
                                                         brut.get('musique_fichier'),
-                                                        brut.get('musique_tete'))
+                                                        brut.get('musique_tete'),
+                                                        brut.get('musique_liste'))
 
         touches = couleurs_leds(brut.get('leds_etat'), brut.get('leds_index'))
         if touches:
@@ -986,6 +1234,13 @@ class Console:
         lum, lum_max = nombre(brut.get('luminosite')), nombre(brut.get('luminosite_max'))
         if lum is not None and lum_max:
             valeurs['luminosite'] = int(round(100.0 * lum / lum_max))
+
+        # Le bus publie température et charge à la seconde : quand il est à
+        # l'écoute, le relevé n'a pas à les redire — deux sources pour une
+        # même courbe la feraient osciller sans rien apprendre.
+        if self.bus is not None and self.bus.connecte:
+            valeurs.pop('temperature', None)
+            valeurs.pop('cpu', None)
 
         return valeurs
 
@@ -1022,6 +1277,100 @@ class Console:
             self.precedent[logical] = valeur
             a_envoyer[logical] = valeur
         self.jeedom.signaler(self.eq_id, a_envoyer)
+
+    # -- le bus de la console ----------------------------------------------
+
+    def _ecouter_bus(self):
+        """S'abonne au bus MQTT de la console, s'il se laisse écouter.
+
+        Les Recalbox récentes ouvrent leur bus sur le réseau : Jeedom peut
+        alors entendre les événements du frontend sans que le plugin ait à
+        déposer quoi que ce soit sur la console.
+        """
+        if self.bus is not None or not self.relais_voulu:
+            return
+        self.bus = bus_mqtt.Bus(self.hote, SUJETS, self._message_bus,
+                                self._lien_bus, identite='jeedom-recalbox-%s' % self.eq_id,
+                                etiquette=self.etiquette)
+        self.bus.start()
+        # On lui laisse le temps de se présenter : sans quoi on poserait un
+        # relais pour le retirer trois secondes plus tard.
+        fin = time.time() + 4
+        while time.time() < fin and not self.bus.connecte:
+            time.sleep(0.2)
+
+    def _message_bus(self, sujet, charge):
+        """Ce que le bus annonce : un événement du frontend, ou des mesures."""
+        if sujet.endswith('EmulationStation/Event'):
+            nom = (charge or '').strip()
+            if nom:
+                # Le relevé qui suit lira le fichier d'état : l'événement
+                # seul ne dit pas quel jeu démarre.
+                self.evenement_bus = nom
+                self.reveil.set()
+        elif sujet.endswith('WebAPI/SystemInfo'):
+            self._mesures_du_bus(charge)
+
+    def _lien_bus(self, connecte):
+        if connecte:
+            log.info('%s : bus de la console à l\'écoute', self.etiquette)
+        else:
+            log.info('%s : bus de la console hors de portée', self.etiquette)
+        self.reveil.set()
+
+    def _mesures_du_bus(self, charge):
+        """Température et charge, telles que la console les publie.
+
+        Chaque seconde, ce qui est bien plus que ce dont Jeedom a besoin :
+        on ne retient que ce qui a bougé.
+        """
+        try:
+            donnees = json.loads(charge)
+        except ValueError:
+            return
+        temperatures = (donnees.get('temperature') or {}).get('temperatures') or []
+        temperature = nombre(temperatures[0]) if temperatures else None
+        coeurs = [nombre((c.get('consumption') or [None])[0])
+                  for c in (donnees.get('cpus') or {}).values()]
+        coeurs = [c for c in coeurs if c is not None]
+        cpu = round(sum(coeurs) / len(coeurs), 1) if coeurs else None
+
+        maintenant = time.time()
+        if maintenant - self.mesures_bus < REPOS_MESURES:
+            return
+
+        valeurs = {}
+        if temperature is not None:
+            valeurs['temperature'] = round(temperature, 1)
+        if cpu is not None:
+            valeurs['cpu'] = cpu
+        if valeurs:
+            self.mesures_bus = maintenant
+            self._changer(valeurs)
+
+    # -- le relais posé sur la console -------------------------------------
+
+    def _regler_relais(self, brut=None):
+        """Le relais n'a de raison d'être que si le bus reste hors de portée.
+
+        Ce fichier-là appartient au plugin : il le pose quand il en a besoin,
+        et le retire quand il n'en a plus. Rien d'autre sur la console n'est
+        touché.
+        """
+        direct = self.bus is not None and self.bus.connecte
+        voulu = self.relais_voulu and not direct
+        if voulu != self.relais_en_place:
+            if voulu:
+                self._poser_relais()
+            else:
+                self._supprimer_relais()
+                if direct:
+                    log.info('%s : événements pris directement sur le bus, '
+                             'le relais est retiré', self.etiquette)
+            self.relais_en_place = voulu
+        elif voulu and brut is not None and brut.get('relais', '0') == '0':
+            # Le frontend a redémarré, ou quelqu'un a tué le script.
+            self._lancer_relais()
 
     # -- le relais posé sur la console -------------------------------------
 
@@ -1109,11 +1458,7 @@ class Console:
             for cle in ('etat', 'jeu_en_cours', 'jeu', 'systeme', 'systeme_id',
                         'emulateur', 'core', 'chemin_rom', 'image'):
                 valeurs[cle] = traduit.get(cle, '')
-        if nom in ('shutdown', 'reboot', 'quit'):
-            valeurs['etat'] = {'shutdown': 'Extinction', 'reboot': 'Redémarrage',
-                               'quit': 'Frontend arrêté'}[nom]
-        elif nom == 'sleep':
-            valeurs['etat'] = 'Veille'
+        valeurs.update(ETATS_ANNONCES.get(nom, {}))
         self._changer(valeurs)
         # Températures et charge suivent le jeu qui démarre : on ne les laisse
         # pas vieillir jusqu'au relevé suivant.

@@ -20,9 +20,10 @@ $rates = 0;
 $eq = new recalbox();
 $eq->setEqType_name('recalbox');
 $eq->setName('Zz test groupes ' . getmypid());
-$eq->setIsEnable(0);              // pas de connexion : l'adresse est factice
-$eq->setConfiguration('hote', '127.0.0.1');
-$eq->setConfiguration('port', 1);
+$eq->setIsEnable(0);
+/* Sans adresse, le démon ne suit pas cette console : il ne viendra pas
+   écraser les valeurs du test en la trouvant injoignable. */
+$eq->setConfiguration('hote', '');
 $eq->save();
 echo "équipement jetable #" . $eq->getId() . "\n\n";
 
@@ -81,8 +82,7 @@ try {
     $ancien->setEqType_name('recalbox');
     $ancien->setName('Zz ancien ' . getmypid());
     $ancien->setIsEnable(0);
-    $ancien->setConfiguration('hote', '127.0.0.1');
-    $ancien->setConfiguration('port', 1);
+    $ancien->setConfiguration('hote', '');
     $ancien->setConfiguration('ecran', 1);       // l'ancienne case
     $ancien->setConfiguration('sshlibre', 1);    // l'autre
     $ancien->save();

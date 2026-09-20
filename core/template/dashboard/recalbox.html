@@ -1,0 +1,157 @@
+<div class="eqLogic eqLogic-widget allowResize recalbox-tuile #custom_layout# #eqLogic_class# #class# #category#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" style="width: #width#;height: #height#;#style#">
+  <div class="widget-name">
+    <span class="cmd refresh pull-right cursor" data-cmd_id="#rafraichir_id#" title="{{Rafraîchir}}">
+      <i class="fas fa-sync"></i>
+    </span>
+    <span class="reportModeVisible">#name_display# <span class="object_name">#object_name#</span></span>
+    <a href="#eqLink#" class="reportModeHidden">#name_display# <span class="object_name">#object_name#</span></a>
+  </div>
+  <div class="rb-corps">
+    <div class="rb-tete">
+      <span class="rb-badge" data-rb="badge"></span>
+      <span class="rb-doux" data-rb="systeme"></span>
+    </div>
+    <div class="rb-milieu" data-rb="bloc_jeu">
+      <img class="rb-jaquette" data-rb="jaquette" src="" alt="" draggable="false"/>
+      <div class="rb-detail">
+        <div class="rb-ligne"><b data-rb="jeu"></b></div>
+        <div class="rb-doux rb-petit" data-rb="emulateur"></div>
+        <div class="rb-volume" data-rb="bloc_volume">
+          <span class="rb-doux">{{Volume}}</span>
+          <div class="rb-jauge"><div data-rb="jauge"></div></div>
+          <span data-rb="volume"></span>
+        </div>
+      </div>
+    </div>
+    <div class="rb-doux rb-repos" data-rb="bloc_message"></div>
+    <div class="rb-cases" data-rb="bloc_mesures">
+      <div class="rb-case"><span class="rb-doux">{{Température}}</span><b data-rb="temperature"></b></div>
+      <div class="rb-case"><span class="rb-doux">{{Processeur}}</span><b data-rb="cpu"></b></div>
+      <div class="rb-case"><span class="rb-doux">{{Espace libre}}</span><b data-rb="disque_libre"></b></div>
+    </div>
+    <div class="rb-actions" data-rb="bloc_actions">
+      <a class="btn btn-xs btn-default" data-rb="bouton_quitter_jeu"><i class="fas fa-stop"></i> {{Quitter}}</a>
+      <a class="btn btn-xs btn-default" data-rb="bouton_redemarrer_frontend"><i class="fas fa-redo"></i> {{Frontend}}</a>
+      <a class="btn btn-xs btn-default" data-rb="bouton_lancer_kodi"><i class="fas fa-film"></i> Kodi</a>
+      <a class="btn btn-xs btn-danger" data-rb="bouton_arreter"><i class="fas fa-power-off"></i> {{Éteindre}}</a>
+    </div>
+  </div>
+  <style>
+    .recalbox-tuile { min-width: 300px; }
+    .recalbox-tuile .rb-corps { padding: 4px 10px 8px; text-align: left; font-size: 12px; }
+    .recalbox-tuile .rb-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .recalbox-tuile .rb-badge { padding: 2px 9px; border-radius: 4px; font-weight: 600; }
+    .recalbox-tuile .rb-badge.joue { background: rgba(87, 171, 125, .22); color: #57ab7d; }
+    .recalbox-tuile .rb-badge.menus { background: rgba(79, 156, 232, .18); color: #4f9ce8; }
+    .recalbox-tuile .rb-badge.eteinte { background: rgba(127, 127, 127, .2); opacity: .8; }
+    .recalbox-tuile .rb-milieu { display: flex; gap: 10px; }
+    .recalbox-tuile .rb-jaquette { width: 68px; height: 90px; object-fit: contain; flex: none; }
+    .recalbox-tuile .rb-detail { flex: 1; min-width: 0; }
+    .recalbox-tuile .rb-ligne b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .recalbox-tuile .rb-doux { opacity: .7; }
+    .recalbox-tuile .rb-petit { font-size: 11px; }
+    .recalbox-tuile .rb-repos { margin: 6px 0; }
+    .recalbox-tuile .rb-volume { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    .recalbox-tuile .rb-jauge { flex: 1; height: 6px; border-radius: 3px; background: rgba(127, 127, 127, .25); overflow: hidden; }
+    .recalbox-tuile .rb-jauge > div { height: 100%; background: #378add; }
+    .recalbox-tuile .rb-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+    .recalbox-tuile .rb-case { background: rgba(127, 127, 127, .12); border-radius: 4px; padding: 5px 7px; }
+    .recalbox-tuile .rb-case span { display: block; font-size: 10px; }
+    .recalbox-tuile .rb-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .recalbox-tuile .rb-cache { display: none; }
+  </style>
+  <script>
+    window.recalboxTuile = window.recalboxTuile || {
+      consoles: {},
+
+      init: function (eqId, valeurs, ids) {
+        this.consoles[eqId] = { valeurs: valeurs, ids: ids };
+        this.dessiner(eqId);
+      },
+
+      maj: function (eqId, logical, valeur) {
+        var console = this.consoles[eqId];
+        if (!console) { return; }
+        console.valeurs[logical] = (valeur === null || valeur === undefined) ? '' : String(valeur);
+        this.dessiner(eqId);
+      },
+
+      dessiner: function (eqId) {
+        var etat = this.consoles[eqId];
+        if (!etat) { return; }
+        var v = etat.valeurs, ids = etat.ids;
+        var tuiles = $('.recalbox-tuile[data-eqLogic_id="' + eqId + '"]');
+        if (!tuiles.length) { return; }
+
+        var el = function (nom) { return tuiles.find('[data-rb="' + nom + '"]'); };
+        var montrer = function (nom, visible) { el(nom).toggleClass('rb-cache', !visible); };
+
+        var enLigne = v.en_ligne == '1';
+        var joue = v.jeu_en_cours == '1';
+
+        el('badge').text(v.etat || v.l_hors_ligne)
+                   .removeClass('joue menus eteinte')
+                   .addClass(!enLigne ? 'eteinte' : (joue ? 'joue' : 'menus'));
+        el('systeme').text(enLigne ? (v.systeme || '') : '');
+
+        /* Sans jeu sélectionné, la place de la jaquette ne sert à rien : on
+           laisse une ligne de texte à la place. */
+        var aUnJeu = enLigne && (v.jeu || '') !== '';
+        montrer('bloc_jeu', aUnJeu);
+        montrer('bloc_message', !aUnJeu);
+        el('bloc_message').text(enLigne ? v.l_aucun_jeu : v.l_console_eteinte);
+
+        if (aUnJeu) {
+          el('jeu').text(v.jeu);
+          el('emulateur').text([v.emulateur, v.core].filter(Boolean).join(' · '));
+          var jaquette = el('jaquette');
+          if (v.image) {
+            jaquette.removeClass('rb-cache')
+                    .attr('src', 'plugins/recalbox/core/php/recalbox.image.php?eqId=' + eqId
+                          + '&v=' + encodeURIComponent(v.image));
+          } else {
+            jaquette.addClass('rb-cache');
+          }
+        }
+
+        var volume = parseInt(v.volume, 10);
+        var aVolume = enLigne && !isNaN(volume) && v.volume !== '';
+        montrer('bloc_volume', aVolume);
+        if (aVolume) {
+          el('jauge').css('width', Math.max(0, Math.min(100, volume)) + '%');
+          el('volume').text(volume + ' %');
+        }
+
+        var mesures = 0;
+        $.each(['temperature', 'cpu', 'disque_libre'], function (i, nom) {
+          var valeur = v[nom];
+          var presente = enLigne && valeur !== '' && valeur !== undefined;
+          el(nom).closest('.rb-case').toggleClass('rb-cache', !presente);
+          if (presente) {
+            mesures++;
+            el(nom).text(valeur + ' ' + (v['u_' + nom] || ''));
+          }
+        });
+        montrer('bloc_mesures', mesures > 0);
+
+        var boutons = 0;
+        $.each(ids, function (logical, id) {
+          var bouton = el('bouton_' + logical);
+          if (!bouton.length) { return; }
+          var utilisable = id !== '' && enLigne && (logical !== 'quitter_jeu' || joue);
+          bouton.toggleClass('rb-cache', !utilisable);
+          if (utilisable) {
+            boutons++;
+            bouton.off('click.recalbox').on('click.recalbox', function () {
+              jeedom.cmd.execute({ id: id });
+            });
+          }
+        });
+        montrer('bloc_actions', boutons > 0);
+      }
+    };
+
+    window.recalboxTuile.init('#id#', #rb_valeurs#, #rb_ids#);
+#rb_abonnements#
+  </script>
+</div>

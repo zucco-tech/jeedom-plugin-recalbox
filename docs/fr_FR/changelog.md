@@ -9,4 +9,5 @@ Première version.
 - Événements du frontend en temps réel, par un relais posé sur la console.
 - Actions : éteindre, redémarrer, quitter le jeu, relancer le frontend, Kodi, volume, écran, lancer un jeu, commande SSH.
 - Commandes réparties en groupes, cochables par console.
+- Tuile de dashboard : jeu en cours, jaquette, volume, mesures et boutons.
 - Suivi d'adresse : une console qui change d'adresse est retrouvée par son nom.

@@ -9,4 +9,5 @@ First release.
 - Frontend events in real time, through a relay placed on the console.
 - Actions: shutdown, reboot, quit the game, restart the frontend, Kodi, volume, screen, launch a game, SSH command.
 - Commands split into groups, ticked per console.
+- Dashboard tile: current game, box art, volume, measurements and buttons.
 - Address follow-up: a console that changes address is found again by its name.

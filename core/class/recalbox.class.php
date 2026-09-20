@@ -1036,6 +1036,75 @@ class recalbox extends eqLogic
         return $cmd;
     }
 
+    // ----------------------------------------------------------------
+    // La tuile du dashboard
+    // ----------------------------------------------------------------
+
+    /* Ce que la tuile affiche et suit en direct. */
+    const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
+        'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre');
+
+    /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */
+    const TUILE_ACTIONS = array('quitter_jeu', 'redemarrer_frontend', 'lancer_kodi', 'arreter');
+
+    /**
+     * La console sur un tableau de bord : ce qui tourne, sa jaquette, le
+     * volume, les mesures et les boutons. Le mobile garde le widget standard
+     * de Jeedom, qui s'accommode mieux d'un écran étroit.
+     *
+     * Une commande masquée — un groupe décoché — ne donne ni valeur ni
+     * bouton : la tuile suit ce que l'équipement affiche.
+     */
+    public function toHtml($_version = 'dashboard')
+    {
+        if (jeedom::versionAlias($_version) !== 'dashboard') {
+            return parent::toHtml($_version);
+        }
+        $replace = $this->preToHtml($_version);
+        if (!is_array($replace)) {
+            return $replace;
+        }
+
+        $valeurs = array(
+            'l_aucun_jeu' => __('Aucun jeu en cours', __FILE__),
+            'l_console_eteinte' => __('Console éteinte', __FILE__),
+            'l_hors_ligne' => __('Hors ligne', __FILE__),
+            'u_temperature' => '°C',
+            'u_cpu' => '%',
+            'u_disque_libre' => 'Go',
+        );
+        $abonnements = array();
+        foreach (self::TUILE_INFOS as $logical) {
+            $cmd = $this->getCmd('info', $logical);
+            if (!is_object($cmd) || (!$cmd->getIsVisible() && $logical !== 'image')) {
+                continue;
+            }
+            $valeurs[$logical] = (string) $cmd->execCmd();
+            /* Un texte de fonction par équipement et par info : Jeedom
+               dédoublonne les fonctions de mise à jour par leur texte. */
+            $abonnements[] = sprintf(
+                "    jeedom.cmd.addUpdateFunction('%d', function (o) { window.recalboxTuile.maj('%d', '%s', o.value); });",
+                $cmd->getId(), $this->getId(), $logical);
+        }
+
+        $ids = array();
+        foreach (self::TUILE_ACTIONS as $logical) {
+            $cmd = $this->getCmd('action', $logical);
+            $ids[$logical] = (is_object($cmd) && $cmd->getIsVisible()) ? (string) $cmd->getId() : '';
+        }
+        $rafraichir = $this->getCmd('action', 'rafraichir');
+
+        $json = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE;
+        $replace['#rb_valeurs#'] = json_encode($valeurs, $json);
+        $replace['#rb_ids#'] = json_encode($ids, $json);
+        $replace['#rb_abonnements#'] = implode("\n", $abonnements);
+        $replace['#rafraichir_id#'] = is_object($rafraichir) ? $rafraichir->getId() : '';
+
+        $html = template_replace($replace, getTemplate('core', 'dashboard', 'recalbox', 'recalbox'));
+        return $this->postToHtml($_version,
+            translate::exec($html, 'plugins/recalbox/core/template/dashboard/recalbox.html'));
+    }
+
     public function preRemove()
     {
         /* Le relais vit sur la console : on le retire tant qu'on sait encore

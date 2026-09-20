@@ -22,6 +22,8 @@ Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
 - **En temps réel** : Jeedom écoute le bus d'EmulationStation et sait dès
   qu'un jeu démarre ou s'arrête, sans attendre le relevé suivant.
 
+![La tuile d'une borne arcade sur le dashboard Jeedom](docs/images/tuile.png)
+
 ## Prérequis
 
 - Jeedom 4.4 ou plus récent.

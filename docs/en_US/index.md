@@ -4,12 +4,27 @@ Control and watch your [Recalbox](https://www.recalbox.com/) consoles from
 Jeedom, without going through the Internet: everything happens over SSH on the
 local network.
 
-- **What happens on the console**: the current system and game, the emulator,
-  the box art, the frontend state, the screensaver.
-- **The state of the machine**: temperature, CPU load, memory, free space,
-  uptime, Recalbox version, IP address.
-- **What Jeedom can ask of it**: shut down, reboot, quit the game, restart the
-  frontend, launch Kodi, set the volume, launch a game.
+![Recalbox tile](../images/tuile.png)
+
+*An arcade cabinet's tile on the dashboard: the selected game and its box
+art, volume, menu music, the running Recalbox challenge and its podium,
+achievements, the detected board, the buttons in their real colours, and the
+measurements at the foot.*
+
+- **What happens on the console**: the current system and game, its box art,
+  genre, publisher, the emulator, the menu music, the frontend state, sleep —
+  and the game actually being played, distinct from the one the frontend
+  scrolls through.
+- **The machine's state**: temperature, CPU load, memory, free space, uptime,
+  Recalbox version, IP address, and what the Raspberry Pi says about its
+  power supply.
+- **The cabinet's hardware**: the board it recognises, gamepads and their
+  battery level, the button LEDs in their real colours.
+- **Competitions**: Recalbox challenges with the podium, and
+  RetroAchievements.
+- **What Jeedom can ask of it**: shut down, wake on LAN, reboot, quit the
+  game, restart the frontend, launch Kodi, set the volume, drive the LEDs,
+  launch a game — or a random one.
 - **In real time**: Jeedom listens to EmulationStation's bus and knows as
   soon as a game starts or stops, without waiting for the next poll.
 
@@ -283,6 +298,39 @@ looking.
 
 **Launch the evening's game.** Action: `Launch a game`, title `snes`, message
 the ROM path — the Games tab copies it in one click.
+
+# What is verified, and what is not
+
+The plugin is developed against a real arcade cabinet: Recalbox 11 on a
+Raspberry Pi 5, two-player All-in-One board, 164 systems, 83,706 games.
+Here is the honest state of each part.
+
+## Tested on that cabinet
+
+Console discovery, polling, events taken straight from EmulationStation's
+bus, temperature and load published by that same bus, menu music, Recalbox
+challenges, RetroAchievements, real button colours on an All-in-One board,
+the Pi's power supply, network, plugged gamepads, library count, game
+description and the game being played, the dashboard tile, the Health page,
+and updating the plugin from GitHub.
+
+## Tested, but not against real hardware
+
+| Part | What was missing to verify it |
+| --- | --- |
+| Gamepad battery level | The test cabinet is entirely wired: `/sys/class/power_supply` is empty there. The no-wireless-gamepad behaviour is tested though — the command stays empty rather than showing a misleading zero. |
+| Launching a game, random game | Tested end to end against a fake console in Docker, so as not to interrupt a running session. |
+| Event relay placed on the console | Tested on the fake console. The real cabinet opens its bus to the network: it does not need the relay, and the plugin removes it. |
+| Wake on LAN | Needs a MAC address to be set, which the test cabinet does not have. |
+
+## Not done yet
+
+Netplay (the configuration keys say the feature is enabled, not that a game
+is running — it would take cross-checking RetroArch's process with its
+connections), the list of paired Bluetooth gamepads, the latest screenshot
+shown as an image, the video clip in the tile, and writing settings into
+`recalbox.conf`. The details and the reasons are in
+[the evolutions notebook](../evolutions.md).
 
 # Frequently asked questions
 

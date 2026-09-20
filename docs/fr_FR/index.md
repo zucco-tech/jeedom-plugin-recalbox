@@ -3,12 +3,27 @@
 Pilotez et surveillez vos consoles [Recalbox](https://www.recalbox.com/) depuis
 Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
 
-- **Ce qui se passe sur la console** : le système et le jeu en cours,
-  l'émulateur, la jaquette, l'état du frontend, la veille.
+![Tuile Recalbox](../images/tuile.png)
+
+*La tuile d'une borne d'arcade sur le dashboard : le jeu sélectionné et sa
+boîte, le volume, la musique des menus, le challenge Recalbox en cours et son
+podium, les défis, la carte détectée, les touches à leurs couleurs réelles, et
+les mesures en pied.*
+
+- **Ce qui se passe sur la console** : le système et le jeu en cours, sa
+  boîte, son genre, son éditeur, l'émulateur, la musique des menus, l'état du
+  frontend, la veille — et le jeu auquel on joue vraiment, distinct de celui
+  que le frontend fait défiler.
 - **L'état de la machine** : température, charge CPU, mémoire, espace libre,
-  temps de fonctionnement, version de Recalbox, adresse IP.
-- **Ce que Jeedom peut lui demander** : éteindre, redémarrer, quitter le jeu,
-  redémarrer le frontend, lancer Kodi, régler le volume, lancer un jeu.
+  temps de fonctionnement, version de Recalbox, adresse IP, et ce que le
+  Raspberry Pi dit de son alimentation.
+- **Le matériel de la borne** : la carte reconnue, les manettes et leur
+  niveau de batterie, les LEDs des boutons à leurs couleurs réelles.
+- **Les compétitions** : les challenges Recalbox avec le podium, et les défis
+  RetroAchievements.
+- **Ce que Jeedom peut lui demander** : éteindre, allumer par le réseau,
+  redémarrer, quitter le jeu, redémarrer le frontend, lancer Kodi, régler le
+  volume, piloter les LEDs, lancer un jeu — ou un jeu au hasard.
 - **En temps réel** : Jeedom écoute le bus d'EmulationStation et sait dès
   qu'un jeu démarre ou s'arrête, sans attendre le relevé suivant.
 
@@ -344,6 +359,39 @@ une.
 **Tenir le compte des parties.** La commande `Durée de la partie` est
 historisée : les statistiques de Jeedom disent combien de temps la borne a
 servi cette semaine, et sur quels jeux.
+
+# Ce qui est vérifié, et ce qui ne l'est pas
+
+Le plugin est développé contre une borne d'arcade réelle : Recalbox 11 sur
+Raspberry Pi 5, carte All-in-One deux joueurs, 164 systèmes, 83 706 jeux.
+Voici l'état honnête de chaque partie.
+
+## Éprouvé sur cette borne
+
+Détection des consoles, relevés, événements pris directement sur le bus
+d'EmulationStation, température et charge publiées par ce même bus, musique
+des menus, challenges Recalbox, défis RetroAchievements, couleurs réelles des
+touches d'une carte All-in-One, alimentation du Pi, réseau, manettes
+branchées, comptage de la ludothèque, description et jeu de la partie, tuile
+du dashboard, page Santé, et la mise à jour du plugin depuis GitHub.
+
+## Éprouvé, mais pas sur du matériel réel
+
+| Partie | Ce qui manquait pour la vérifier |
+| --- | --- |
+| Niveau de batterie des manettes | La borne d'essai est entièrement filaire : `/sys/class/power_supply` y est vide. Le comportement sans manette sans fil, lui, est éprouvé — la commande reste vide plutôt que d'afficher un zéro trompeur. |
+| Lancer un jeu, jeu au hasard | Éprouvés de bout en bout sur une fausse console dans Docker, pour ne pas interrompre une partie en cours. |
+| Relais d'événements posé sur la console | Éprouvé sur la fausse console. La borne réelle ouvre son bus au réseau : elle n'a pas besoin du relais, et le plugin le retire. |
+| Réveil par le réseau | Demande une adresse MAC renseignée, ce que la borne d'essai n'a pas. |
+
+## Pas encore fait
+
+Le netplay (les clés de configuration disent que la fonction est active, pas
+qu'une partie tourne — il faudrait croiser le processus de RetroArch avec ses
+connexions), la liste des manettes Bluetooth appairées, la dernière capture
+d'écran affichée comme image, le clip vidéo dans la tuile, et l'écriture de
+réglages dans `recalbox.conf`. Le détail et les raisons sont dans
+[le carnet d'évolutions](../evolutions.md).
 
 # Foire aux questions
 

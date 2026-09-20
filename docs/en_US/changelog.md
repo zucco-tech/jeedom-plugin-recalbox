@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1
+
+- Dashboard tile: box art, temperature and load curves, arcade panel with the
+  keys' real colours, measurements in the footer.
+- Cabinet hardware: board, LEDs, gamepads, machine, patron flavour.
+- Driving an All-in-One board's LEDs.
+- RetroAchievements challenges.
+- Console detection by scan and NetBIOS name, five times faster.
+- Fixes brought by a real cabinet: colour reading (the board announces RGB and
+  wires GRB), button order, relative gamelist paths, tile refresh.
+
 ## 1.0
 
 First release.

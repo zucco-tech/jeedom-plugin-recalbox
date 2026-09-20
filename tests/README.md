@@ -12,7 +12,10 @@ python3 -m venv /tmp/venv-recalbox && /tmp/venv-recalbox/bin/pip install paramik
 | `test_traduction.py` | Le passage d'un relevé brut aux valeurs de Jeedom : états, seuils, charge CPU, citation des chemins de jeu |
 | `test_demon.py` | Le démon vivant : clé d'API, ordres refusés, console injoignable, arrêt propre |
 | `test_bout_en_bout.py` | Tout le chemin contre une fausse console SSH : relevé, listes de jeux, jaquette, relais, ordres |
+| `test_touches.py` | La lecture des touches d'une carte All-in-One : couleurs, allumage, ordre des boutons |
 | `test_mdns.php` | Le parseur des réponses mDNS de la détection automatique |
+| `test_groupes.php` | Les groupes de commandes, sur une installation Jeedom |
+| `test_tuile.php` | La tuile de dashboard, sur une installation Jeedom |
 
 La fausse console est une image Docker qui porte un serveur SSH, l'arborescence
 de Recalbox et de faux processus de frontend :
@@ -25,6 +28,7 @@ docker exec faux-recalbox sh -c 'cp /bin/sleep /usr/bin/emulationstation; cp /bi
 Puis :
 
 ```bash
+python3 tests/test_touches.py
 /tmp/venv-recalbox/bin/python3 tests/test_traduction.py
 /tmp/venv-recalbox/bin/python3 tests/test_demon.py
 /tmp/venv-recalbox/bin/python3 tests/test_bout_en_bout.py

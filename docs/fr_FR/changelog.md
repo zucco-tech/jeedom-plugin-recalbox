@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1
+
+- Tuile de dashboard : jaquette du jeu, courbes de température et de charge,
+  panneau d'arcade aux couleurs réelles des touches, mesures en pied.
+- Matériel de la borne : carte, LEDs, manettes, machine, niveau de patron.
+- Pilotage des LEDs d'une carte All-in-One.
+- Défis RetroAchievements.
+- Détection des consoles par balayage et nom NetBIOS, cinq fois plus rapide.
+- Corrections venues d'une borne réelle : lecture des couleurs (la carte
+  annonce RGB et câble GRB), ordre des boutons, chemins relatifs des
+  gamelists, rafraîchissement de la tuile.
+
 ## 1.0
 
 Première version.

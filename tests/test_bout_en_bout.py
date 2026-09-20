@@ -98,10 +98,20 @@ print('systèmes               : ok (%s)' % s['resultat'])
 
 j = ordre({'action': 'jeux', 'eqId': 3, 'systeme': 'snes'})
 assert j['ok'] and len(j['resultat']) == 2, j
-assert j['resultat'][0] == {'nom': 'Super Mario World',
-                            'chemin': '/recalbox/share/roms/snes/smw.smc', 'favori': True}, j['resultat']
+premier = j['resultat'][0]
+assert premier['nom'] == 'Super Mario World', premier
+assert premier['chemin'] == '/recalbox/share/roms/snes/smw.smc', premier
+assert premier['favori'] is True, premier
 assert j['resultat'][1]['nom'] == 'Zelda & Co', j['resultat']
 print('jeux (XML, esperluette): ok')
+
+# Les gamelists écrivent leurs chemins relativement au dossier du système,
+# avec ou sans « ./ » : les deux doivent mener au même endroit.
+assert premier['image'] == '/recalbox/share/roms/snes/media/images/smw.png', premier
+autre = [x for x in j['resultat'] if x['nom'] == 'Zelda & Co'][0]
+assert autre['chemin'] == '/recalbox/share/roms/snes/zelda & co.smc', autre
+assert autre['image'] == '/recalbox/share/roms/snes/media/images/zelda.png', autre
+print('chemins relatifs      : ok (avec et sans « ./ »)')
 
 f = ordre({'action': 'jeux', 'eqId': 3, 'systeme': 'snes', 'filtre': 'zel'})
 assert len(f['resultat']) == 1, f

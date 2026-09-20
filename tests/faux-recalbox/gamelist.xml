@@ -3,10 +3,12 @@
   <game>
     <path>./smw.smc</path>
     <name>Super Mario World</name>
+    <image>./media/images/smw.png</image>
     <favorite>true</favorite>
   </game>
   <game>
-    <path>./zelda &amp; co.smc</path>
+    <path>zelda &amp; co.smc</path>
     <name>Zelda &amp; Co</name>
+    <image>media/images/zelda.png</image>
   </game>
 </gameList>

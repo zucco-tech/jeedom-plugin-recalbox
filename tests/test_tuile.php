@@ -104,6 +104,30 @@ try {
     verifie(($valeurs['jeu'] ?? '') === 'Super Mario World', 'le jeu reste transmis');
     verifie(empty($ids['arreter']), 'contrôle décoché : plus de bouton éteindre');
 
+    /* Le panneau des touches, et les lignes venues des autres groupes. */
+    $eq->setConfiguration('groupes', array('jeu' => 1, 'mesures' => 1, 'controle' => 1,
+        'kodi' => 0, 'ecran' => 0, 'ssh' => 0, 'materiel' => 1, 'leds' => 1, 'defis' => 1));
+    $eq->save();
+    $eq = eqLogic::byId($eq->getId());
+    $eq->checkAndUpdateCmd('carte', 'All-in-One');
+    $eq->checkAndUpdateCmd('manettes', 2);
+    $eq->checkAndUpdateCmd('leds_couleurs',
+        '{"p1":["#ff0000","#0000ff","off","off","off","off","#aaaaaa","off"],'
+        . '"p2":["#ff0000","off","off","off","off","off","off","off"],"hk":"off"}');
+    $eq->checkAndUpdateCmd('ra_points', 1240);
+    $eq->checkAndUpdateCmd('ra_dernier', 'Premier sang — Metal Slug');
+    $eq = eqLogic::byId($eq->getId());
+    $eq->emptyCacheWidget();
+    $html = $eq->toHtml('dashboard');
+    list($valeurs, $ids) = lireTuile($html, $eq->getId());
+    verifie(strpos($valeurs['leds_couleurs'] ?? '', '#ff0000') !== false,
+        'les couleurs des touches arrivent dans la tuile');
+    verifie(($valeurs['carte'] ?? '') === 'All-in-One', 'la carte est transmise');
+    verifie(($valeurs['ra_points'] ?? '') === '1240', 'les défis sont transmis');
+    verifie(strpos($html, 'bloc_touches') !== false, 'le panneau des touches est dessiné');
+    verifie(strpos($html, 'rangee basse') !== false, 'la seconde rangée de boutons existe');
+    verifie(!empty($ids['leds_on']), 'le bouton des LEDs a son identifiant');
+
     /* Le mobile garde le widget standard de Jeedom. */
     $eq->emptyCacheWidget();
     $html = $eq->toHtml('mobile');

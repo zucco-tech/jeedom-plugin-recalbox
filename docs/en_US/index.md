@@ -160,14 +160,6 @@ plugin will make do with its polls.
 - The **SSH command** runs on the console whatever it is given. It is only
   created if you tick its group.
 
-# Interface mockups
-
-The plugin's screens, drawn in Jeedom's own theme: the plugins page, detection,
-a console's settings, its games, its commands, and the dashboard tile.
-
-They open from your Jeedom, at
-`/plugins/recalbox/recalbox-maquettes.html`.
-
 # Frequently asked questions
 
 ## The console stays offline

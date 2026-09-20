@@ -162,15 +162,6 @@ console : le plugin se contentera de ses relevés.
 - La commande **Commande SSH** exécute sur la console le texte qu'on lui
   passe. Elle n'est créée que si vous cochez son groupe.
 
-# Maquettes de l'interface
-
-Les écrans du plugin, dessinés au thème de Jeedom : la page des plugins,
-la détection, les réglages d'une console, ses jeux, ses commandes, et la tuile
-du dashboard.
-
-Elles s'ouvrent depuis votre Jeedom, à l'adresse
-`/plugins/recalbox/recalbox-maquettes.html`.
-
 # Foire aux questions
 
 ## La console reste hors ligne

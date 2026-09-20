@@ -46,7 +46,7 @@ Dans Jeedom : **Plugins → Gestion des plugins → ➕ → Github**, puis :
 | --- | --- |
 | Utilisateur ou organisation | `zucco-tech` |
 | Nom du dépôt | `jeedom-plugin-recalbox` |
-| Token | voir ci-dessous — **ce dépôt est privé, il est obligatoire** |
+| Token | voir ci-dessous — laissez vide si un jeton global est déjà configuré |
 | Branche | `stable`, ou `beta` pour recevoir les versions en essai |
 
 Jeedom retient ces champs : le bouton **Mettre à jour** de la page du plugin
@@ -63,8 +63,14 @@ télécharger le plugin. Le symptôme est discret — la version distante
 s'affiche `error`, et la mise à jour échoue sur « Erreur lors du
 téléchargement - Fichier non créé ».
 
-Sur GitHub : **Settings → Developer settings → Personal access tokens →
-Fine-grained tokens → Generate new token**.
+Si vous avez déjà un jeton pour d'autres plugins privés, il n'y a rien à
+créer — mais **vérifiez qu'il couvre ce dépôt-ci** : un jeton *fine-grained*
+ne donne accès qu'aux dépôts cochés à sa création, et il faut y ajouter
+`jeedom-plugin-recalbox`. Un jeton *classic* avec la portée `repo`, lui,
+couvre tous vos dépôts privés d'un coup.
+
+Pour en créer un, sur GitHub : **Settings → Developer settings → Personal
+access tokens → Fine-grained tokens → Generate new token**.
 
 | Réglage | Valeur |
 | --- | --- |
@@ -75,10 +81,15 @@ Fine-grained tokens → Generate new token**.
 Rien d'autre : un jeton en lecture sur ce seul dépôt ne donne accès à rien
 qui ne soit déjà le plugin.
 
-Collez-le dans le champ **Token** de la source Github. Il peut aussi être
-posé une fois pour toutes dans **Réglages → Système → Configuration →
-Mises à jour / Github** : les sources qui n'ont pas de jeton propre
-utilisent celui-là.
+Deux endroits où le mettre, au choix :
+
+- dans le champ **Token** de la source Github, propre à ce plugin ;
+- ou une fois pour toutes dans **Réglages → Système → Configuration →
+  Mises à jour / Github**. Les sources sans jeton propre utilisent celui-là,
+  ce qui évite de le recopier pour chaque plugin privé.
+
+Un jeton a une date d'expiration : le jour où les mises à jour se remettent
+à répondre `error`, c'est en général lui qu'il faut renouveler.
 
 ## Mise en route
 

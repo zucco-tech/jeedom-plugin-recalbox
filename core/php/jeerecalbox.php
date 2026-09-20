@@ -64,6 +64,9 @@ foreach ($corps['events'] ?? array() as $evenement) {
     }
     $change = false;
     foreach ((array) ($evenement['values'] ?? array()) as $logical => $valeur) {
+        /* Le démon parle français : les libellés qu'il fabrique passent
+           dans la langue de Jeedom à l'arrivée. */
+        $valeur = recalbox::traduireValeur($logical, $valeur);
         $change = $eqLogic->checkAndUpdateCmd($logical, $valeur) || $change;
     }
     /* Mettre à jour les commandes rafraîchit leurs widgets, pas la tuile de

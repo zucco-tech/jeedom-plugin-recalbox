@@ -10,6 +10,11 @@
 - The game in detail: developer, publisher, genre, region, number of players,
   favourite — and the box art rather than the screenshot.
 - The Raspberry Pi's power supply, flagged on the tile when it weakens.
+- Recalbox challenges: the running one, time left, our rank and the podium,
+  read from share/system/challenges. They replace the "challenge of the
+  month", which read a stale configuration key.
+- Labels built by the daemon now follow Jeedom's language.
+- The "Playing" state label changed.
 - The tile wakes the cabinet: an "On" button when it is offline and a MAC
   address is set.
 - Launch a random game, across the library or within one system.

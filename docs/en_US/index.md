@@ -89,7 +89,8 @@ A device can create about thirty commands. Groups decide what is shown:
 | Control | Shut down, reboot, restart the frontend, volume | ticked |
 | Cabinet hardware | Board, LEDs, gamepads, machine, patron flavour | ticked |
 | Cabinet LEDs | Turn on, turn off, colour, blink | unticked |
-| RetroAchievements challenges | Points, ranking, latest challenges, Recalbox challenge of the month | unticked |
+| RetroAchievements challenges | Points, ranking, latest challenges | unticked |
+| Recalbox challenges | The running challenge, time left, our rank, the podium | unticked |
 | Kodi | Launch Kodi | unticked |
 | Driven screen | Brightness, turn the screen on and off | unticked |
 | SSH command | Runs on the console whatever it is given | unticked |
@@ -123,6 +124,10 @@ view unchanged.
 | Board | The cabinet's board, recognised by what it exposes: All-in-One, RGB Dual, JAMMA, JVS |
 | Driveable LEDs, Gamepads plugged, Gamepad details, Machine | What the cabinet holds |
 | Power supply | What the Raspberry Pi says about its current: a cabinet's most common failure |
+| Current challenge, Challenge game | What Recalbox is running right now |
+| Time left on the challenge | "6 hours", "3 days", "over" |
+| Challenge rank, Challenge score, Challenge GGs | Where we stand, logged |
+| Ranked players, Challenge summary, Top of the leaderboard | A hundred players ranked, the first five |
 | Gamepad battery, Battery details | Wireless gamepads' levels; the lowest one, and the detail. Empty when there are none |
 | Network, Update branch | Gigabit Ethernet, Wi-Fi and its SSID; stable, beta or alpha |
 | Systems installed, Games in the library | Counted once an hour |

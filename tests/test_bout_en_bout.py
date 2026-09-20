@@ -94,7 +94,7 @@ v = valeurs()[3]
 print('--- relevé de la console ---')
 for k in sorted(v): print('  %-18s %r' % (k, v[k]))
 
-attendu = {'en_ligne': 1, 'etat': 'Jeu en cours', 'jeu_en_cours': 1,
+attendu = {'en_ligne': 1, 'etat': 'En jeu', 'jeu_en_cours': 1,
            'jeu': 'Super Mario World', 'systeme': 'Super Nintendo',
            'systeme_id': 'snes', 'emulateur': 'libretro', 'core': 'snes9x',
            'chemin_rom': '/recalbox/share/roms/snes/smw.smc',

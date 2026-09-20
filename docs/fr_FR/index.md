@@ -94,7 +94,8 @@ ce qui s'affiche :
 | Contrôle | Éteindre, redémarrer, relancer le frontend, volume | coché |
 | Matériel de la borne | Carte, LEDs, manettes, machine, niveau de patron | coché |
 | LEDs de la borne | Allumer, éteindre, couleur, clignotement | décoché |
-| Défis RetroAchievements | Points, classement, derniers défis, défi Recalbox du mois | décoché |
+| Défis RetroAchievements | Points, classement, derniers défis | décoché |
+| Challenges Recalbox | Le challenge en cours, le temps restant, notre rang, le podium | décoché |
 | Kodi | Lancer Kodi | décoché |
 | Écran piloté | Luminosité, allumer et éteindre l'écran | décoché |
 | Commande SSH | Exécute sur la console le texte qu'on lui passe | décoché |
@@ -110,7 +111,7 @@ les fait réapparaître telles quelles.
 | Commande | Ce qu'elle dit |
 | --- | --- |
 | En ligne | La console répond en SSH |
-| État | Menus, Jeu en cours, Démonstration, Veille, Kodi, Frontend arrêté, Hors ligne |
+| État | Menus, En jeu, Démonstration, Veille, Kodi, Frontend arrêté, Hors ligne |
 | Jeu en cours | Binaire, pratique pour un scénario |
 | Jeu, Système, Émulateur, Core, Chemin du jeu | Ce qui est lancé ou sélectionné |
 | Jaquette | La boîte du jeu, affichée sur le dashboard |
@@ -128,6 +129,10 @@ les fait réapparaître telles quelles.
 | Carte | La carte de la borne, reconnue à ce qu'elle expose : All-in-One, RGB Dual, JAMMA, JVS |
 | LEDs pilotables, Manettes branchées, Détail des manettes, Machine | Ce que la borne a sous le capot |
 | Alimentation | Ce que le Raspberry Pi dit de son courant : la panne la plus courante d'une borne |
+| Challenge en cours, Jeu du challenge | Ce que Recalbox propose en ce moment |
+| Temps restant du challenge | « 6 heures », « 3 jours », « terminé » |
+| Rang au challenge, Score au challenge, GGs du challenge | Où nous en sommes, historisés |
+| Joueurs classés, Résumé du challenge, Tête du classement | Cent joueurs au classement, les cinq premiers |
 | Batterie des manettes, Détail des batteries | Le niveau des manettes sans fil ; le plus bas, et le détail. Vide s'il n'y en a pas |
 | Réseau, Branche de mise à jour | Ethernet gigabit, Wi-Fi et son SSID ; stable, beta ou alpha |
 | Systèmes installés, Jeux dans la ludothèque | Comptés une fois par heure |
@@ -168,6 +173,30 @@ l'émulateur se fermera. Si un jeu tourne déjà, il est arrêté d'abord.
 **Lancer un jeu au hasard** ne demande rien : la borne choisit. Un message
 vide tire un système parmi ceux qui ont une ludothèque, puis un jeu dedans ;
 un message qui porte un nom de système (`snes`, `fbneo`…) tire dans celui-là.
+
+# Les challenges Recalbox
+
+Recalbox organise des challenges : un jeu, des règles, une date de fin, et
+un classement mondial. La borne en garde trois fichiers dans
+`/recalbox/share/system/challenges` :
+
+| Fichier | Ce qu'il contient |
+| --- | --- |
+| `current.json` | le challenge en cours : nom, jeu, système, fin, et le classement des cent premiers |
+| `standing.json` | notre place : `rank`, `ggs` |
+| `moves.json` | les mouvements de chacun au classement |
+
+Le plugin les lit **toutes les cinq minutes** — un challenge ne bouge pas
+plus vite. `current.json` pèse une quarantaine de kilo-octets, presque
+entièrement le code des règles : seul ce qui s'affiche est rapatrié.
+
+La tuile montre le challenge en cours, le temps qu'il reste et les trois
+premiers du classement ; le résumé dit où vous en êtes, ou « Pas encore
+joué ».
+
+Ne pas confondre avec les **défis RetroAchievements**, qui sont un autre
+groupe : ceux-là se lisent sur le site de RetroAchievements avec une clé
+d'API, et suivent un compte, pas une borne.
 
 # Les LEDs de la borne
 
@@ -299,6 +328,10 @@ Action : une notification avec `Détail des batteries`, qui dit laquelle.
 **Surveiller l'alimentation.** Déclencheur : `Alimentation` contient
 `Alerte`. Une borne qui redémarre sans raison est presque toujours une borne
 mal alimentée : le Raspberry Pi le sait, et le dit avant la panne.
+
+**Suivre un challenge.** Déclencheur : `Rang au challenge` change. Action :
+une notification avec `Résumé du challenge`. La commande est historisée : on
+voit sa progression sur la durée du challenge.
 
 **Tenir le compte des parties.** La commande `Durée de la partie` est
 historisée : les statistiques de Jeedom disent combien de temps la borne a

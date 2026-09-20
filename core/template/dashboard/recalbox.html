@@ -40,6 +40,17 @@
       <i class="fas fa-music rb-doux"></i>
       <span class="rb-doux" data-rb="musique_titre"></span>
     </div>
+    <div class="rb-challenge" data-rb="bloc_challenge">
+      <div class="rb-ligne-info">
+        <i class="fas fa-trophy rb-or"></i>
+        <b data-rb="challenge_nom"></b>
+        <span class="rb-doux" data-rb="challenge_restant"></span>
+      </div>
+      <div class="rb-ligne-info">
+        <span class="rb-doux" data-rb="challenge_resume"></span>
+        <span class="rb-podium" data-rb="challenge_top"></span>
+      </div>
+    </div>
     <div class="rb-ligne-info" data-rb="bloc_defis">
       <span class="rb-doux">{{Défis}}</span>
       <b data-rb="ra_points"></b>
@@ -103,7 +114,26 @@
     .recalbox-tuile .rb-mesure { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
     .recalbox-tuile .rb-mesure b { font-weight: 500; white-space: nowrap; }
     .recalbox-tuile .rb-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-    .recalbox-tuile .rb-alerte {
+    .recalbox-tuile .rb-or {
+  color: #d4a017;
+}
+.rb-podium {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.rb-place {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(127, 127, 127, .14);
+  font-size: 10px;
+  max-width: 74px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+  vertical-align: bottom;
+}
+.rb-alerte {
   color: #e74c3c;
 }
 .rb-ligne-info { display: flex; align-items: baseline; gap: 7px; margin-top: 7px;
@@ -244,6 +274,25 @@
         var musique = (v.musique_titre || '') !== '';
         montrer('bloc_musique', enLigne && musique);
         if (musique) { el('musique_titre').text(v.musique_titre); }
+
+        /* Le challenge Recalbox : celui qui court, le temps qu'il reste, et
+           les trois premiers du classement. */
+        var challenge = enLigne && (v.challenge_nom || '') !== '';
+        montrer('bloc_challenge', challenge);
+        if (challenge) {
+          el('challenge_nom').text(v.challenge_nom);
+          el('challenge_restant').text(v.challenge_restant ? '· ' + v.challenge_restant : '');
+          el('challenge_resume').text(v.challenge_resume || '');
+          var podium = el('challenge_top').empty();
+          try {
+            $.each(JSON.parse(v.challenge_top || '[]').slice(0, 3), function (_, e) {
+              $('<span class="rb-place">')
+                .text(e.r + '. ' + e.p)
+                .attr('title', e.p + ' — ' + e.s)
+                .appendTo(podium);
+            });
+          } catch (e) { /* un classement illisible ne vaut pas une tuile cassée */ }
+        }
 
         /* Les défis, le matériel et les LEDs ne s'affichent que si leur
            groupe est coché : sans commande, pas de valeur, pas de ligne. */

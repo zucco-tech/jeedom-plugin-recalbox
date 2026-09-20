@@ -26,6 +26,7 @@ commandes appartiennent à Jeedom.
 
 import argparse
 import base64
+import datetime
 import json
 import logging
 import os
@@ -74,7 +75,10 @@ SEUIL_POURCENT = 2.0
 
 # État du frontend tel qu'il s'écrit dans es_state.inf, traduit pour l'humain.
 ETATS = {
-    'playing': 'Jeu en cours',
+    # « En jeu » et non « Jeu en cours » : ce dernier nomme déjà un groupe et
+    # une commande, et un catalogue de traduction range ses chaînes par
+    # fichier — le même texte n'y a qu'un seul sens.
+    'playing': 'En jeu',
     'demo': 'Démonstration',
     'selected': 'Menus',
 }
@@ -202,6 +206,48 @@ echo "jeux=$(grep -ch "<game" @ROMS@/*/gamelist.xml 2>/dev/null | awk '{t+=$1} E
 '''
 
 
+# Le challenge Recalbox en cours. La borne en garde trois fichiers dans
+# share/system/challenges : current.json le décrit (nom, jeu, fin,
+# classement des cent premiers) et standing.json dit où nous en sommes.
+# Le premier pèse une quarantaine de kilo-octets, presque entièrement du
+# code de règles : on ne rapatrie que ce qui s'affiche, et on le demande
+# toutes les cinq minutes — un challenge ne bouge pas plus vite.
+CHALLENGE = r'''
+python3 - <<'__JEEDOM_PY'
+import json
+
+dossier = '/recalbox/share/system/challenges'
+try:
+    courant = json.load(open(dossier + '/current.json'))
+except Exception:
+    raise SystemExit(0)
+try:
+    nous = json.load(open(dossier + '/standing.json'))
+except Exception:
+    nous = {}
+
+classement = courant.get('leaderboard') or []
+rang = int(nous.get('rank') or 0)
+notre = classement[rang - 1] if 1 <= rang <= len(classement) else {}
+print(json.dumps({
+    'id': courant.get('id') or '',
+    'nom': courant.get('name') or '',
+    'jeu': ((courant.get('roms') or [{}])[0] or {}).get('name') or '',
+    'systeme': courant.get('system') or '',
+    'fin': courant.get('end') or '',
+    'joueurs': len(classement),
+    'rang': rang,
+    'ggs': int(nous.get('ggs') or 0),
+    'score': int(notre.get('score') or 0),
+    'top': [{'r': i + 1,
+             'p': (e.get('nickname') or 'anonyme'),
+             's': int(e.get('score') or 0)}
+            for i, e in enumerate(classement[:5])],
+}, separators=(',', ':')))
+__JEEDOM_PY
+'''
+
+
 COLLECTE = r'''
 PS=$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' '\n' | grep -v __jeedom)
 __jeedom_presence() { echo "$PS" | grep -c "$1" ; }
@@ -293,7 +339,6 @@ echo "reseau_debit=$(cat /sys/class/net/$(ip -o -4 route get 1.1.1.1 2>/dev/null
 echo "ssid=$(iwgetid -r 2>/dev/null)"
 echo "maj_branche=$(grep -E '^[ ]*updates\.type[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
 echo "maj_active=$(grep -E '^[ ]*updates\.enabled[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
-echo "defi_mois=$(grep -E '^[ ]*challenges\.lastannounced[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
 echo "modele=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
 # Le niveau de patron tient dans la saveur de la clé ; la clé elle-même n'a
 # rien à faire dans Jeedom.
@@ -352,10 +397,6 @@ ETAT_SELON_ACTION = {
 REPOS_MESURES = 15
 
 ORDRE_BOUTONS = ('b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'select', 'start')
-
-
-MOIS = ('janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet',
-        'août', 'septembre', 'octobre', 'novembre', 'décembre')
 
 
 COMPOSANTES = ('red', 'green', 'blue')
@@ -561,6 +602,74 @@ def etat_batteries(lignes):
     return {'manettes_batterie': niveaux[0][0], 'manettes_batterie_detail': detail}
 
 
+def duree_lisible(secondes):
+    """Un délai dit comme on le dirait : « 6 heures », « 3 jours »."""
+    secondes = int(secondes)
+    if secondes <= 0:
+        return 'terminé'
+    if secondes < 3600:
+        minutes = max(1, secondes // 60)
+        return '%d minute%s' % (minutes, 's' if minutes > 1 else '')
+    if secondes < 86400:
+        heures = secondes // 3600
+        return '%d heure%s' % (heures, 's' if heures > 1 else '')
+    jours = secondes // 86400
+    return '%d jour%s' % (jours, 's' if jours > 1 else '')
+
+
+def lire_challenge(sortie, maintenant=None):
+    """Le challenge Recalbox, prêt pour Jeedom.
+
+    La borne donne une date de fin en temps universel et un classement de
+    cent joueurs ; on en tire ce qui s'affiche — le temps qu'il reste, où
+    nous en sommes, et les premiers du classement.
+    """
+    ligne = (sortie or '').strip().splitlines()
+    ligne = ligne[-1] if ligne else ''
+    if not ligne.startswith('{'):
+        return {}
+    try:
+        brut = json.loads(ligne)
+    except ValueError:
+        return {}
+    if not brut.get('nom'):
+        return {}
+
+    joueurs, rang = int(brut.get('joueurs') or 0), int(brut.get('rang') or 0)
+    valeurs = {
+        'challenge_nom': brut.get('nom') or '',
+        'challenge_jeu': brut.get('jeu') or '',
+        'challenge_joueurs': joueurs,
+        'challenge_rang': rang,
+        'challenge_score': int(brut.get('score') or 0),
+        'challenge_ggs': int(brut.get('ggs') or 0),
+        'challenge_top': json.dumps(brut.get('top') or [], separators=(',', ':')),
+    }
+
+    fin = brut.get('fin') or ''
+    if fin:
+        try:
+            # « 2026-09-20T21:59:00.000Z » : du temps universel, que Python
+            # d'avant 3.11 ne lit pas avec son Z.
+            quand = datetime.datetime.strptime(fin[:19], '%Y-%m-%dT%H:%M:%S')
+            quand = quand.replace(tzinfo=datetime.timezone.utc)
+            reste = (quand - (maintenant or datetime.datetime.now(datetime.timezone.utc)))
+            valeurs['challenge_restant'] = duree_lisible(reste.total_seconds())
+        except ValueError:
+            valeurs['challenge_restant'] = ''
+
+    if rang <= 0:
+        valeurs['challenge_resume'] = 'Pas encore joué'
+    else:
+        # « #12 » plutôt que « 12e » : un ordinal ne se traduit pas en
+        # remplaçant des mots, et le croisillon se lit dans toutes les
+        # langues.
+        valeurs['challenge_resume'] = '#%d sur %d, %s points' % (
+            rang, joueurs,
+            '{:,}'.format(valeurs['challenge_score']).replace(',', ' '))
+    return valeurs
+
+
 def lire_genre(brut):
     """Le genre du jeu, débarrassé de ses redites.
 
@@ -576,27 +685,6 @@ def lire_genre(brut):
         if morceau not in gardes:
             gardes.append(morceau)
     return ' · '.join(gardes)
-
-
-def defi_du_mois(brut):
-    """Le défi Recalbox annoncé, lisible.
-
-    Il s'écrit « 2026-08-blazstar-t1 » : une année, un mois, un jeu, un
-    palier.
-    """
-    morceaux = (brut or '').strip().split('-')
-    if len(morceaux) < 3:
-        return (brut or '').strip()
-    annee, mois, jeu = morceaux[0], morceaux[1], morceaux[2]
-    palier = morceaux[3] if len(morceaux) > 3 else ''
-    try:
-        quand = MOIS[int(mois) - 1] + ' ' + annee
-    except (ValueError, IndexError):
-        quand = annee
-    lecture = jeu.replace('_', ' ').title() + ' — ' + quand
-    if palier.startswith('t') and palier[1:].isdigit():
-        lecture += ' (palier %s)' % palier[1:]
-    return lecture
 
 
 def couleurs_leds(brut, annonce=None):
@@ -1023,6 +1111,8 @@ class Console:
         self.roms = str(config.get('roms') or '').strip().rstrip('/') or CHEMIN_ROMS
         # Quand recompter les jeux : tout de suite à la première session.
         self.compte_ludotheque = 0
+        # Le challenge se relit toutes les cinq minutes.
+        self.lecture_challenge = 0
         # Le bus de la console, quand elle le laisse écouter de loin.
         self.bus = None
         self.evenement_bus = None
@@ -1162,6 +1252,7 @@ class Console:
         self._ecouter_bus()
         self._regler_relais()
         self.compte_ludotheque = 0
+        self.lecture_challenge = 0
         while not self.fin.is_set():
             code, sortie = self.executer_shell(COLLECTE)
             if code != 0 and not sortie.strip():
@@ -1170,6 +1261,10 @@ class Console:
             # La ludothèque se compte à la première connexion, puis une fois
             # par heure : lire cent soixante gamelists prend du temps, et un
             # jeu ne s'ajoute pas tout seul entre deux relevés.
+            if time.time() >= self.lecture_challenge:
+                self._lire_challenge()
+                self.lecture_challenge = time.time() + 300
+
             if time.time() >= self.compte_ludotheque:
                 code_l, sortie_l = self.executer_shell(
                     LUDOTHEQUE.replace('@ROMS@', self.roms), timeout=120)
@@ -1316,9 +1411,6 @@ class Console:
             valeurs['maj_branche'] = (branche.title() if branche else '') + \
                 ('' if actives else ' (désactivées)')
 
-        if brut.get('defi_mois') is not None:
-            valeurs['defi_mois'] = defi_du_mois(brut['defi_mois'])
-
         for cle in ('systemes', 'jeux'):
             compte = nombre(brut.get(cle))
             if compte is not None:
@@ -1459,6 +1551,17 @@ class Console:
         if not chemins:
             raise RuntimeError('aucun jeu dans %s' % systeme)
         return systeme, absolu(random.choice(chemins), systeme, self.roms)
+
+    def _lire_challenge(self):
+        """Le challenge en cours, tel que la borne le garde."""
+        try:
+            code, sortie = self.executer_shell(CHALLENGE, timeout=30)
+        except Exception as exc:
+            log.debug('%s : challenge — %s', self.etiquette, exc)
+            return
+        valeurs = lire_challenge(sortie)
+        if valeurs:
+            self._changer(valeurs)
 
     # -- le chronomètre ----------------------------------------------------
 

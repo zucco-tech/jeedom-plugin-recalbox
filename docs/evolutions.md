@@ -34,10 +34,19 @@ depuis le démarrage ». La tuile n'affiche cette ligne, en rouge, que lorsque
 83 706 jeux, recomptés une fois par heure — lire toutes les gamelists prend
 plusieurs secondes et un jeu ne s'ajoute pas tout seul.
 
-### Le défi Recalbox du mois — fait
+### Les challenges Recalbox — fait, et refait
 
-`challenges.lastannounced=2026-08-blazstar-t1` devient « Blazstar — août 2026
-(palier 1) ».
+Première tentative : lire `challenges.lastannounced` dans `recalbox.conf`.
+**C'était faux.** Cette clé dit le dernier challenge *annoncé* à l'écran, pas
+celui qui court : la borne d'essai y affichait `2026-08-blazstar-t1` alors
+que le challenge en cours était `2026-09-zevent-bladebuster-t1`. La commande
+a été retirée.
+
+La vraie source est `/recalbox/share/system/challenges` : `current.json`
+décrit le challenge et classe cent joueurs, `standing.json` dit notre rang et
+nos GGs, `moves.json` garde les mouvements au classement. Le plugin en tire
+neuf commandes et une ligne de tuile avec le podium, relues toutes les cinq
+minutes.
 
 ### Parler MQTT directement — fait
 

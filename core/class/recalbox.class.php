@@ -44,6 +44,7 @@ class recalbox extends eqLogic
         'materiel' => array('Matériel de la borne', 1),
         'leds'     => array('LEDs de la borne', 0),
         'defis'    => array('Défis RetroAchievements', 0),
+        'challenges' => array('Challenges Recalbox', 0),
         'kodi'     => array('Kodi', 0),
         'ecran'    => array('Écran piloté', 0),
         'ssh'      => array('Commande SSH', 0),
@@ -112,7 +113,15 @@ class recalbox extends eqLogic
         'ra_dernier'        => array('Dernier défi', 'string', '', 0, 'defis'),
         'ra_progression'    => array('Défis du jeu', 'numeric', '%', 0, 'defis'),
         'ra_statut'         => array('En train de', 'string', '', 0, 'defis'),
-        'defi_mois'         => array('Défi Recalbox du mois', 'string', '', 0, 'defis'),
+        'challenge_nom'     => array('Challenge en cours', 'string', '', 0, 'challenges'),
+        'challenge_jeu'     => array('Jeu du challenge', 'string', '', 0, 'challenges'),
+        'challenge_restant' => array('Temps restant du challenge', 'string', '', 0, 'challenges'),
+        'challenge_rang'    => array('Rang au challenge', 'numeric', '', 1, 'challenges'),
+        'challenge_score'   => array('Score au challenge', 'numeric', '', 1, 'challenges'),
+        'challenge_ggs'     => array('GGs du challenge', 'numeric', '', 0, 'challenges'),
+        'challenge_joueurs' => array('Joueurs classés', 'numeric', '', 0, 'challenges'),
+        'challenge_resume'  => array('Résumé du challenge', 'string', '', 0, 'challenges'),
+        'challenge_top'     => array('Tête du classement', 'string', '', 0, 'challenges'),
     );
 
     /* Les commandes action.
@@ -389,6 +398,62 @@ class recalbox extends eqLogic
                 break;
             }
         }
+    }
+
+    /**
+     * Les libellés que le démon fabrique, dans la langue de Jeedom.
+     *
+     * Le démon parle français : il ne sait rien de la langue de
+     * l'installation, et une valeur qui traverse le réseau n'a pas à
+     * changer de langue en route. C'est à l'arrivée qu'on traduit, pour
+     * les commandes dont la valeur est un libellé et non une mesure.
+     *
+     * Les scénarios qui veulent une valeur stable ont « Jeu en cours »,
+     * qui est binaire.
+     */
+    const LIBELLES = array(
+        'Menus', 'En jeu', 'Démonstration', 'Veille', 'Kodi',
+        'Frontend arrêté', 'Hors ligne', 'Extinction', 'Redémarrage',
+        'Correcte', 'Alerte', 'sous-tension', 'bridé par la chaleur',
+        'fréquence limitée', 'trop chaud',
+        'Correcte, mais a déjà été', 'depuis le démarrage',
+        'Ethernet gigabit', 'Ethernet', 'Wi-Fi',
+        'désactivées', 'Pas encore joué', ' points', ' sur ',
+        'terminé', 'minute', 'minutes', 'heure', 'heures', 'jour', 'jours',
+        '(en charge)',
+    );
+
+    /* Les commandes dont la valeur est un libellé, et non une mesure ou un
+       nom propre : un titre de jeu ou un nom de manette n'a rien à y faire. */
+    const CMD_LIBELLES = array('etat', 'alimentation', 'reseau', 'maj_branche',
+        'manettes_batterie_detail', 'challenge_restant', 'challenge_resume');
+
+    /**
+     * Une valeur du démon, telle que Jeedom doit l'afficher.
+     *
+     * On traduit morceau par morceau : « Alerte : sous-tension, trop chaud »
+     * est fait de mots que le démon assemble, et qu'il vaut mieux traduire
+     * séparément qu'énumérer dans toutes leurs combinaisons.
+     */
+    public static function traduireValeur($_logical, $_valeur)
+    {
+        if (!in_array($_logical, self::CMD_LIBELLES, true) || !is_string($_valeur)) {
+            return $_valeur;
+        }
+        $valeur = $_valeur;
+        /* Du plus long au plus court : sans quoi « heure » mangerait le
+           début de « heures », et la suite ne voudrait plus rien dire. */
+        $libelles = self::LIBELLES;
+        usort($libelles, function ($a, $b) {
+            return strlen($b) - strlen($a);
+        });
+        foreach ($libelles as $libelle) {
+            $traduit = __($libelle, __FILE__);
+            if ($traduit !== $libelle && strpos($valeur, $libelle) !== false) {
+                $valeur = str_replace($libelle, $traduit, $valeur);
+            }
+        }
+        return $valeur;
     }
 
     // ----------------------------------------------------------------
@@ -1229,7 +1294,8 @@ class recalbox extends eqLogic
            de la redimensionner ensuite. */
         if ($this->getDisplay('height', '') === '') {
             $hauteur = 236;
-            foreach (array('materiel' => 19, 'leds' => 78, 'defis' => 19) as $groupe => $place) {
+            foreach (array('materiel' => 19, 'leds' => 78, 'defis' => 19,
+                           'challenges' => 38) as $groupe => $place) {
                 if ($this->groupeActif($groupe)) {
                     $hauteur += $place;
                 }
@@ -1455,7 +1521,8 @@ class recalbox extends eqLogic
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
         'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre',
         'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise', 'leds_couleurs',
-        'musique_titre', 'jeu_genre', 'jeu_joueurs', 'alimentation');
+        'musique_titre', 'jeu_genre', 'jeu_joueurs', 'alimentation',
+        'challenge_nom', 'challenge_restant', 'challenge_resume', 'challenge_top');
 
     /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */
     const TUILE_ACTIONS = array('quitter_jeu', 'redemarrer_frontend', 'lancer_kodi', 'arreter',

@@ -12,4 +12,5 @@ First release.
 - Dashboard tile: current game, box art, volume, measurements and buttons.
 - Cabinet hardware: board, LEDs, gamepads, machine, patron flavour.
 - Driving an All-in-One board's LEDs: on, brightness, colour, blink, a console's colours.
+- RetroAchievements challenges: points, ranking, today's challenges, last one, game progress.
 - Address follow-up: a console that changes address is found again by its name.

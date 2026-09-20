@@ -12,4 +12,5 @@ Première version.
 - Tuile de dashboard : jeu en cours, jaquette, volume, mesures et boutons.
 - Matériel de la borne : carte, LEDs, manettes, machine, niveau de patron.
 - Pilotage des LEDs d'une carte All-in-One : allumage, luminosité, couleur, clignotement, couleurs d'une console.
+- Défis RetroAchievements : points, classement, défis du jour, dernier défi, progression du jeu.
 - Suivi d'adresse : une console qui change d'adresse est retrouvée par son nom.

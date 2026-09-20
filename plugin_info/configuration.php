@@ -32,6 +32,18 @@ if (!isConnect('admin')) {
           </div>
         </div>
       </fieldset>
+      <fieldset>
+        <legend><i class="fas fa-trophy"></i> {{Les défis}}</legend>
+        <p class="help-block" style="margin-left:15px;">
+          {{Recalbox garde le pseudo du joueur ; les succès, eux, vivent sur RetroAchievements. Collez ici la clé d'API de votre compte — elle se trouve dans ses paramètres, sur le site — et le plugin lira les points, le classement et les derniers défis. Elle est stockée chiffrée.}}
+        </p>
+        <div class="form-group">
+          <label class="col-sm-5 control-label">{{Clé d'API RetroAchievements}}</label>
+          <div class="col-sm-6">
+            <input type="password" autocomplete="new-password" class="configKey form-control" data-l1key="racle"/>
+          </div>
+        </div>
+      </fieldset>
     </form>
   </div>
 </div>

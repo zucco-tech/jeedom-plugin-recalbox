@@ -188,6 +188,11 @@ LEDS=$(ls /sys/class/leds 2>/dev/null | grep -c '^aio_')
 [ -z "$CARTE" ] && ls /dev/ 2>/dev/null | grep -qi jvs && CARTE="JVS"
 echo "carte=$CARTE"
 echo "leds_luminosite=$(cat /sys/class/leds/aio_p1_b1_1/brightness 2>/dev/null)"
+# Le compte RetroAchievements de la console. Son mot de passe reste
+# chez elle : le plugin n'en a pas besoin et ne le lit pas.
+echo "ra_actif=$(grep -E '^[ ]*global\.retroachievements[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "ra_pseudo=$(grep -E '^[ ]*global\.retroachievements\.username[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "ra_hardcore=$(grep -E '^[ ]*global\.retroachievements\.hardcore[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
 echo "leds=$LEDS"
 echo "manettes=$(ls /dev/input/js* 2>/dev/null | wc -l)"
 echo "modele=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
@@ -697,6 +702,13 @@ class Console:
             valeurs['volume'] = int(volume)
         if brut.get('musique') != '':
             valeurs['musique'] = 1 if brut.get('musique') in ('1', 'true', 'True') else 0
+
+        if brut.get('ra_pseudo') is not None:
+            valeurs['ra_pseudo'] = brut['ra_pseudo']
+        if brut.get('ra_actif') is not None:
+            valeurs['ra_actif'] = 1 if brut['ra_actif'] in ('1', 'true', 'True') else 0
+        if brut.get('ra_hardcore') is not None:
+            valeurs['ra_hardcore'] = 1 if brut['ra_hardcore'] in ('1', 'true', 'True') else 0
 
         leds_lum = nombre(brut.get('leds_luminosite'))
         if leds_lum is not None:

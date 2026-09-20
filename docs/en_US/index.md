@@ -78,6 +78,7 @@ A device can create about thirty commands. Groups decide what is shown:
 | Control | Shut down, reboot, restart the frontend, volume | ticked |
 | Cabinet hardware | Board, LEDs, gamepads, machine, patron flavour | ticked |
 | Cabinet LEDs | Turn on, turn off, colour, blink | unticked |
+| RetroAchievements challenges | Points, ranking, latest challenges | unticked |
 | Kodi | Launch Kodi | unticked |
 | Driven screen | Brightness, turn the screen on and off | unticked |
 | SSH command | Runs on the console whatever it is given | unticked |
@@ -150,6 +151,23 @@ hotkeys are driven.
 
 A scenario can therefore blink the cabinet when the washing machine is done,
 or turn it red when a camera sees someone.
+
+# Challenges
+
+Recalbox plays along with [RetroAchievements](https://retroachievements.org/):
+the console keeps the player's name, and the achievements live on the site.
+
+For the plugin to read them, paste your account's **API key** into its
+configuration — it sits in the account settings, on the site. It is stored
+encrypted, and never leaves your Jeedom except to query RetroAchievements.
+
+The plugin then reports the points, the ranking, the challenges earned today,
+the latest one, the current game's progress and what the site says the player
+is doing. All of it is read again every quarter of an hour, and on demand with
+**Read the challenges again**.
+
+Without a key the group does nothing: the player's name and the account state
+are still read from the console.
 
 # The event relay
 

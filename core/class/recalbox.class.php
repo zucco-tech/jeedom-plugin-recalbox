@@ -28,6 +28,10 @@ require_once __DIR__ . '/../../../../core/php/core.inc.php';
  */
 class recalbox extends eqLogic
 {
+    /* La clé d'API de RetroAchievements est un secret : le coeur la chiffre
+       en base dès lors qu'elle est déclarée ici. */
+    public static $_encryptConfigKey = array('racle');
+
     const PORT_DEFAUT = 55830;
     const INTERVALLE_DEFAUT = 10;
 
@@ -39,6 +43,7 @@ class recalbox extends eqLogic
         'controle' => array('Contrôle', 1),
         'materiel' => array('Matériel de la borne', 1),
         'leds'     => array('LEDs de la borne', 0),
+        'defis'    => array('Défis RetroAchievements', 0),
         'kodi'     => array('Kodi', 0),
         'ecran'    => array('Écran piloté', 0),
         'ssh'      => array('Commande SSH', 0),
@@ -79,6 +84,15 @@ class recalbox extends eqLogic
         'modele'            => array('Machine', 'string', '', 0, 'materiel'),
         'patron'            => array('Patron', 'string', '', 0, 'materiel'),
         'leds_luminosite'   => array('Luminosité des LEDs', 'numeric', '%', 0, 'leds'),
+        'ra_pseudo'         => array('Joueur RetroAchievements', 'string', '', 0, 'defis'),
+        'ra_actif'          => array('Défis activés', 'binary', '', 0, 'defis'),
+        'ra_hardcore'       => array('Mode hardcore', 'binary', '', 0, 'defis'),
+        'ra_points'         => array('Points de défis', 'numeric', '', 1, 'defis'),
+        'ra_rang'           => array('Classement', 'numeric', '', 0, 'defis'),
+        'ra_succes_jour'    => array('Défis du jour', 'numeric', '', 0, 'defis'),
+        'ra_dernier'        => array('Dernier défi', 'string', '', 0, 'defis'),
+        'ra_progression'    => array('Défis du jeu', 'numeric', '%', 0, 'defis'),
+        'ra_statut'         => array('En train de', 'string', '', 0, 'defis'),
     );
 
     /* Les commandes action.
@@ -101,6 +115,7 @@ class recalbox extends eqLogic
         'leds_couleur'        => array('Couleur des LEDs', 'message', '', 0, 'leds'),
         'leds_systeme'        => array('Couleurs d\'une console', 'message', '', 0, 'leds'),
         'leds_clignoter'      => array('Faire clignoter les LEDs', 'other', '', 0, 'leds'),
+        'ra_rafraichir'       => array('Relire les défis', 'other', '', 0, 'defis'),
         'commande'            => array('Commande SSH', 'message', '', 1, 'ssh'),
     );
 
@@ -315,6 +330,7 @@ class recalbox extends eqLogic
      */
     public static function cron15()
     {
+        self::cron15Defis();
         if (self::deamon_info()['state'] != 'ok') {
             return;
         }
@@ -1163,6 +1179,103 @@ class recalbox extends eqLogic
     }
 
     // ----------------------------------------------------------------
+    // Les défis
+    // ----------------------------------------------------------------
+
+    const RA_API = 'https://retroachievements.org/API/API_GetUserSummary.php';
+
+    /**
+     * Les défis d'une console, lus sur RetroAchievements.
+     *
+     * Recalbox garde le pseudo du joueur ; les succès, eux, vivent sur le
+     * site. Il faut donc une clé d'API — celle du compte, à récupérer dans
+     * ses paramètres — que l'on range dans la configuration du plugin.
+     *
+     * Ne lève rien : une console sans compte, ou un site qui ne répond pas,
+     * ne doit pas empêcher le reste de tourner.
+     */
+    public static function defis($_eqLogic)
+    {
+        $cle = trim((string) config::byKey('racle', 'recalbox', ''));
+        $cmdPseudo = $_eqLogic->getCmd('info', 'ra_pseudo');
+        $pseudo = is_object($cmdPseudo) ? trim((string) $cmdPseudo->execCmd()) : '';
+        if ($cle === '' || $pseudo === '') {
+            return false;
+        }
+
+        $url = self::RA_API . '?' . http_build_query(array(
+            'z' => $pseudo, 'y' => $cle, 'u' => $pseudo, 'g' => 1, 'a' => 10,
+        ));
+        $contexte = stream_context_create(array('http' => array(
+            'timeout' => 8, 'ignore_errors' => true,
+            'header' => "User-Agent: jeedom-recalbox\r\nConnection: close\r\n",
+        )));
+        $reponse = @file_get_contents($url, false, $contexte);
+        $resume = json_decode((string) $reponse, true);
+        if (!is_array($resume) || !isset($resume['TotalPoints'])) {
+            log::add('recalbox', 'debug', __('Défis : réponse inattendue de RetroAchievements', __FILE__));
+            return false;
+        }
+
+        $_eqLogic->checkAndUpdateCmd('ra_points', (int) $resume['TotalPoints']);
+        $_eqLogic->checkAndUpdateCmd('ra_rang', (int) ($resume['Rank'] ?? 0));
+        $_eqLogic->checkAndUpdateCmd('ra_statut', (string) ($resume['RichPresenceMsg'] ?? ''));
+
+        /* Les succès récents arrivent groupés par jeu ; on les remet à plat
+           pour prendre le dernier et compter ceux du jour. */
+        $recents = array();
+        foreach ((array) ($resume['RecentAchievements'] ?? array()) as $parJeu) {
+            foreach ((array) $parJeu as $succes) {
+                if (is_array($succes) && !empty($succes['Title'])) {
+                    $recents[] = $succes;
+                }
+            }
+        }
+        usort($recents, function ($a, $b) {
+            return strcmp((string) ($b['DateAwarded'] ?? ''), (string) ($a['DateAwarded'] ?? ''));
+        });
+        if (!empty($recents)) {
+            $dernier = $recents[0];
+            $_eqLogic->checkAndUpdateCmd('ra_dernier',
+                $dernier['Title'] . ' — ' . ($dernier['GameTitle'] ?? ''));
+        }
+        $aujourdhui = date('Y-m-d');
+        $duJour = 0;
+        foreach ($recents as $succes) {
+            if (strpos((string) ($succes['DateAwarded'] ?? ''), $aujourdhui) === 0) {
+                $duJour++;
+            }
+        }
+        $_eqLogic->checkAndUpdateCmd('ra_succes_jour', $duJour);
+
+        /* La progression du dernier jeu joué : ce que le site en sait. */
+        $dernierJeu = (array) ($resume['LastGame'] ?? array());
+        $idJeu = (string) ($dernierJeu['ID'] ?? '');
+        $avancement = (array) ($resume['Awarded'][$idJeu] ?? array());
+        $possibles = (int) ($avancement['NumPossibleAchievements'] ?? 0);
+        $obtenus = (int) ($avancement['NumAchieved'] ?? 0);
+        if ($possibles > 0) {
+            $_eqLogic->checkAndUpdateCmd('ra_progression', round(100 * $obtenus / $possibles, 1));
+        }
+
+        $_eqLogic->emptyCacheWidget();
+        $_eqLogic->refreshWidget();
+        return true;
+    }
+
+    /* Les défis se relisent avec le quart d'heure : le site n'aime pas qu'on
+       le harcèle, et un succès n'a pas besoin d'arriver à la seconde. */
+    public static function cron15Defis()
+    {
+        foreach (eqLogic::byType('recalbox', true) as $eqLogic) {
+            $actif = $eqLogic->getCmd('info', 'ra_actif');
+            if (is_object($actif) && (int) $actif->execCmd() === 1) {
+                self::defis($eqLogic);
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------
     // La tuile du dashboard
     // ----------------------------------------------------------------
 
@@ -1275,6 +1388,14 @@ class recalboxCmd extends cmd
     public function execute($_options = array())
     {
         if ($this->getType() != 'action') {
+            return;
+        }
+        if ($this->getLogicalId() === 'ra_rafraichir') {
+            /* Les défis se lisent sur le site, pas sur la console : le démon
+               n'a rien à voir là-dedans. */
+            if (!recalbox::defis($this->getEqLogic())) {
+                throw new Exception(__('Défis indisponibles : vérifiez la clé d\'API et le compte de la console', __FILE__));
+            }
             return;
         }
         $valeur = null;

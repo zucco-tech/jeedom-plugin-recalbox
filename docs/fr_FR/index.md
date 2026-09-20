@@ -80,6 +80,7 @@ ce qui s'affiche :
 | Contrôle | Éteindre, redémarrer, relancer le frontend, volume | coché |
 | Matériel de la borne | Carte, LEDs, manettes, machine, niveau de patron | coché |
 | LEDs de la borne | Allumer, éteindre, couleur, clignotement | décoché |
+| Défis RetroAchievements | Points, classement, derniers défis | décoché |
 | Kodi | Lancer Kodi | décoché |
 | Écran piloté | Luminosité, allumer et éteindre l'écran | décoché |
 | Commande SSH | Exécute sur la console le texte qu'on lui passe | décoché |
@@ -153,6 +154,24 @@ sont pas touchées ; seuls les boutons des joueurs et les hotkeys le sont.
 
 Un scénario peut donc faire clignoter la borne quand la machine à laver a
 fini, ou la teindre en rouge quand une caméra détecte quelqu'un.
+
+# Les défis
+
+Recalbox sait jouer avec [RetroAchievements](https://retroachievements.org/) :
+la console garde le pseudo du joueur, et les succès vivent sur le site.
+
+Pour que le plugin les lise, collez dans sa configuration la **clé d'API** de
+votre compte — elle se trouve dans les paramètres du compte, sur le site. Elle
+est rangée chiffrée, et ne quitte jamais votre Jeedom autrement que pour
+interroger RetroAchievements.
+
+Le plugin remonte alors les points, le classement, les défis obtenus
+aujourd'hui, le dernier en date, la progression du jeu en cours et ce que le
+site dit du joueur. Tout cela se relit au quart d'heure, et à la demande avec
+**Relire les défis**.
+
+Sans clé, le groupe reste sans effet : le pseudo et l'état du compte, eux, se
+lisent quand même sur la console.
 
 # Le relais d'événements
 

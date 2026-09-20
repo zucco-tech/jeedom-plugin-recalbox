@@ -39,15 +39,15 @@ setup is unusual.
 # Adding a console
 
 Open the plugin page. If no console exists yet, **automatic detection** starts
-on its own: Recalbox consoles announce themselves over mDNS, and the plugin
-lists them with their name and address.
+on its own. It first asks the network over mDNS, then scans the local
+addresses: a machine is kept if it opens SSH and its web manager introduces
+itself as a Recalbox. Allow about ten seconds.
 
 Tick the ones to add, enter the SSH password, and confirm.
 
-If multicast does not pass on your network (separate VLAN, Wi-Fi with client
-isolation), **Scan the range** tries every address of a /24: a machine is kept
-if it opens SSH and its web manager introduces itself as a Recalbox. You can
-also create a console by hand with **Add**.
+The scan does most of the work: a Recalbox, as it ships, publishes nothing over
+mDNS. You can also run **Scan the range** on a range other than the server's,
+or create a console by hand with **Add**.
 
 # Console settings
 

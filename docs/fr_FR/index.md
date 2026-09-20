@@ -38,16 +38,17 @@ installation est particulière.
 # Ajouter une console
 
 Ouvrez la page du plugin. S'il n'y a encore aucune console, la **détection
-automatique** part toute seule : les Recalbox s'annoncent sur le réseau en
-mDNS, et le plugin les affiche avec leur nom et leur adresse.
+automatique** part toute seule. Elle interroge d'abord le réseau en mDNS, puis
+balaie les adresses du réseau local : une machine est retenue si elle ouvre le
+SSH et que son gestionnaire web se présente comme une Recalbox. Comptez une
+dizaine de secondes.
 
 Cochez celles à ajouter, indiquez le mot de passe SSH, et validez.
 
-Si le multicast ne passe pas sur votre réseau (VLAN séparé, Wi-Fi avec
-isolation des clients), **Balayer la plage** essaie toutes les adresses d'un
-/24 : une machine est retenue si elle ouvre le SSH et que son gestionnaire web
-se présente comme une Recalbox. Vous pouvez aussi créer une console à la main
-avec **Ajouter**.
+Le balayage fait le gros du travail : une Recalbox, telle qu'elle sort, ne
+publie rien en mDNS. Vous pouvez aussi lancer **Balayer la plage** sur une
+autre plage que celle du serveur, ou créer une console à la main avec
+**Ajouter**.
 
 # Configuration d'une console
 

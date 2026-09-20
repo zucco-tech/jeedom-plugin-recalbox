@@ -460,29 +460,35 @@ class recalbox extends eqLogic
     }
 
     /**
-     * Détection automatique, sans rien demander à personne.
+     * Détection automatique.
      *
-     * Recalbox s'annonce sur le réseau en mDNS (le « .local » des imprimantes
-     * et des NAS) : une question posée au groupe multicast suffit, et les
-     * consoles répondent avec leur nom et leur adresse. C'est immédiat, là où
-     * un balayage complet prend une vingtaine de secondes.
-     *
-     * On y ajoute les noms usuels résolus par le système, puis on confirme
-     * chaque candidat : SSH ouvert, et console reconnue.
+     * On commence par poser la question au réseau en mDNS : quand une console
+     * répond, c'est immédiat. Mais une Recalbox, telle qu'elle sort, ne publie
+     * rien — aucun service déclaré dans son Avahi, et pas même sa station :
+     * seule une console dont l'utilisateur a ajouté un service se fera
+     * connaître ainsi. On enchaîne donc sur le balayage du réseau local, qui,
+     * lui, la trouve, et en quelques secondes.
      */
-    public static function decouvrir()
+    public static function decouvrir($_avecBalayage = true)
     {
         $candidats = self::mdns();
 
         /* Le nom par défaut d'une Recalbox, au cas où le mDNS soit filtré mais
-           que le résolveur du système, lui, sache répondre. */
-        foreach (array('recalbox.local', 'recalbox', 'RECALBOX.local') as $nom) {
-            $ip = @gethostbyname($nom);
-            if ($ip !== $nom && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-                $candidats[$ip] = $candidats[$ip] ?? rtrim($nom, '.');
+           que le résolveur du système, lui, sache répondre. Une résolution qui
+           échoue coûte quelques secondes : on ne s'y risque que bredouille. */
+        if (empty($candidats)) {
+            foreach (array('recalbox.local', 'recalbox') as $nom) {
+                $ip = @gethostbyname($nom);
+                if ($ip !== $nom && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                    $candidats[$ip] = $candidats[$ip] ?? rtrim($nom, '.');
+                }
             }
         }
-        return self::confirmer($candidats);
+        $trouves = self::confirmer($candidats);
+        if (empty($trouves) && $_avecBalayage) {
+            $trouves = self::scanReseau(self::sousReseauLocal());
+        }
+        return $trouves;
     }
 
     /**
@@ -492,7 +498,7 @@ class recalbox extends eqLogic
      * arrivent alors sur notre socket, sans avoir à rejoindre le groupe
      * multicast ni à disputer le port 5353 à un avahi-daemon déjà en place.
      */
-    private static function mdns($_attente = 2.0)
+    private static function mdns($_attente = 1.2)
     {
         $questions = array(
             array('_ssh._tcp.local', 12),          // PTR : les machines qui offrent SSH
@@ -500,15 +506,20 @@ class recalbox extends eqLogic
             array('recalbox.local', 1),            // A : la console au nom par défaut
         );
 
-        $socket = @stream_socket_client('udp://224.0.0.251:5353', $errno, $errstr, 1,
-            STREAM_CLIENT_CONNECT);
+        /* Un socket *connecté* au groupe multicast ne reçoit que ce qui vient
+           de 224.0.0.251 : les réponses, elles, arrivent de l'adresse de la
+           console et seraient jetées. On écoute donc sur un port quelconque,
+           et on envoie à la cantonade. */
+        $socket = @stream_socket_server('udp://0.0.0.0:0', $errno, $errstr,
+            STREAM_SERVER_BIND);
         if (!$socket) {
             log::add('recalbox', 'debug', 'mDNS indisponible : ' . $errstr);
             return array();
         }
         stream_set_blocking($socket, false);
         foreach ($questions as $q) {
-            fwrite($socket, self::requeteMdns($q[0], $q[1]));
+            @stream_socket_sendto($socket, self::requeteMdns($q[0], $q[1]), 0,
+                '224.0.0.251:5353');
         }
 
         $hotes = array();
@@ -522,7 +533,8 @@ class recalbox extends eqLogic
             if (@stream_select($lire, $ecrire, $erreur, $sec, (int) (($reste - $sec) * 1e6)) < 1) {
                 continue;
             }
-            $paquet = @fread($socket, 4096);
+            $pair = '';
+            $paquet = @stream_socket_recvfrom($socket, 4096, 0, $pair);
             if ($paquet === false || strlen($paquet) < 12) {
                 continue;
             }
@@ -631,7 +643,8 @@ class recalbox extends eqLogic
             $trouves[$ip] = array(
                 'ip'      => $ip,
                 'hote'    => $nom,
-                'nom'     => $nom !== '' ? $nom : ($titre !== '' ? $titre : 'Recalbox ' . $ip),
+                'nom'     => $nom !== '' ? $nom : 'Recalbox ' . self::dernierOctet($ip),
+                'titre'   => $titre,
                 'connu'   => $connus[$ip] ?? ($connus[$nom] ?? ''),
                 'certain' => true,
             );
@@ -674,7 +687,8 @@ class recalbox extends eqLogic
             $trouves[] = array(
                 'ip'      => $ip,
                 'hote'    => $hote,
-                'nom'     => $nom !== '' ? $nom : ($hote !== '' ? $hote : 'Recalbox ' . $ip),
+                'nom'     => $hote !== '' ? $hote : 'Recalbox ' . self::dernierOctet($ip),
+                'titre'   => $nom,
                 'connu'   => isset($connus[$ip]) ? $connus[$ip] : '',
                 'certain' => $certitude,
             );

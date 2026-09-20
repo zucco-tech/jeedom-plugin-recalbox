@@ -177,6 +177,9 @@ ORDRES = {
     'quitter_jeu': '''
         if [ -x %(sk)s ]; then %(sk)s --emukill; exit 0; fi
         pkill -f '[e]mulatorlauncher'; pkill retroarch
+        # N'avoir rien à arrêter n'est pas un échec : pkill sort en 1 quand il
+        # ne tue personne, et l'ordre serait rapporté comme une erreur.
+        exit 0
     ''',
     'redemarrer_frontend': '''
         SVC=$(ls /etc/init.d/S*emulationstation* 2>/dev/null | head -1)
@@ -185,6 +188,7 @@ ORDRES = {
             exit 0
         fi
         pkill emulationstation
+        exit 0
     ''',
     'lancer_kodi': '''
         if [ -x %(sk)s ] && %(sk)s --kodi >/dev/null 2>&1; then exit 0; fi
@@ -905,7 +909,7 @@ def oublier_empreinte(hote, port):
 def tester(config):
     """Ouvre une connexion le temps de dire si elle tient, et ce qu'il y a au bout."""
     console = Console.__new__(Console)
-    console.nom = 'test'
+    console.etiquette = 'test'
     console.hote = str(config.get('hote') or '').strip()
     console.port = int(config.get('port') or 22)
     console.utilisateur = str(config.get('utilisateur') or 'root')

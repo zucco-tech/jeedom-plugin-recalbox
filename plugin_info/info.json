@@ -2,8 +2,8 @@
     "id": "recalbox",
     "name": "Recalbox",
     "description": {
-        "fr_FR": "Pilotez et surveillez vos consoles Recalbox depuis Jeedom, en local : jeu en cours et jaquette, température, charge, espace disque, volume, arrêt, redémarrage, sortie de jeu et lancement d'un jeu. Les événements du frontend remontent en temps réel.",
-        "en_US": "Control and watch your Recalbox consoles from Jeedom, locally: current game and box art, temperature, load, free space, volume, shutdown, reboot, quitting a game and launching one. Frontend events come back in real time."
+        "fr_FR": "Pilotez et surveillez vos consoles et bornes d'arcade Recalbox depuis Jeedom, en local : jeu en cours et sa boîte, musique des menus, température, charge, alimentation, espace disque, volume, LEDs des boutons, challenges Recalbox, défis RetroAchievements. Arrêt, réveil par le réseau, sortie de jeu, lancement d'un jeu ou d'un jeu au hasard. Les événements du frontend remontent en temps réel.",
+        "en_US": "Control and watch your Recalbox consoles and arcade cabinets from Jeedom, locally: current game and its box art, menu music, temperature, load, power supply, free space, volume, button LEDs, Recalbox challenges, RetroAchievements. Shutdown, wake on LAN, quitting a game, launching one or a random one. Frontend events come back in real time."
     },
     "licence": "GPL-3.0",
     "author": "zucco-tech",

@@ -3,27 +3,57 @@
 Pilotez et surveillez vos consoles [Recalbox](https://www.recalbox.com/) depuis
 Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
 
-- **Ce qui se passe sur la console** : le système et le jeu en cours,
-  l'émulateur, la jaquette, l'état du frontend, la veille.
+- **Ce qui se passe sur la console** : le système et le jeu en cours, sa
+  boîte, son genre, son éditeur, l'émulateur, la musique des menus, l'état
+  du frontend, la veille.
 - **L'état de la machine** : température, charge CPU, mémoire, espace libre,
-  temps de fonctionnement, version de Recalbox, adresse IP.
-- **Ce que Jeedom peut lui demander** : éteindre, redémarrer, quitter le jeu,
-  redémarrer le frontend, lancer Kodi, régler le volume, lancer un jeu, ou
+  temps de fonctionnement, version de Recalbox, adresse IP, et ce que le
+  Raspberry Pi dit de son alimentation — la panne la plus courante d'une
+  borne.
+- **Le matériel de la borne** : la carte reconnue (All-in-One, RGB Dual,
+  JAMMA, JVS), les manettes et leur niveau de batterie, les LEDs des boutons
+  à leurs couleurs réelles.
+- **Les challenges Recalbox** : celui qui court, le temps qu'il reste, votre
+  rang et le podium.
+- **Ce que Jeedom peut lui demander** : éteindre, allumer par le réseau,
+  redémarrer, quitter le jeu, redémarrer le frontend, lancer Kodi, régler le
+  volume, piloter les LEDs, lancer un jeu — ou un jeu au hasard —, ou
   exécuter une commande de votre choix.
-- **En temps réel** : un relais posé sur la console écoute le bus interne
-  d'EmulationStation et prévient Jeedom dès qu'un jeu démarre ou s'arrête.
+- **En temps réel** : Jeedom écoute le bus d'EmulationStation et sait dès
+  qu'un jeu démarre ou s'arrête, sans attendre le relevé suivant.
 
 ## Prérequis
 
 - Jeedom 4.4 ou plus récent.
-- Une Recalbox 9.x (les versions 8.x fonctionnent aussi ; les différences
-  portent sur des commandes système dont le plugin a des replis).
+- Une Recalbox 9.x à 11.x. Les versions 8.x fonctionnent aussi : les
+  différences portent sur des commandes système dont le plugin a des replis.
+  Le développement se fait contre une borne d'arcade en 11.0.
 - **Le SSH activé sur la console** : `RÉGLAGES RÉSEAU` dans EmulationStation.
 - Le mot de passe du compte `root` de la console : `recalboxroot` par défaut,
   ou celui affiché dans ce même menu si vous l'avez changé.
 
 Jeedom installe lui-même les dépendances du plugin (Python et
 [paramiko](https://www.paramiko.org/), déclarés dans `plugin_info/packages.json`).
+
+## Installation depuis GitHub
+
+Le plugin s'installe et se met à jour depuis ce dépôt, sans passer par le
+market.
+
+Dans Jeedom : **Plugins → Gestion des plugins → ➕ → Github**, puis :
+
+| Champ | Valeur |
+| --- | --- |
+| Utilisateur | `zucco-tech` |
+| Dépôt | `jeedom-plugin-recalbox` |
+| Branche | `stable`, ou `beta` pour recevoir les versions en essai |
+
+Jeedom retient ces trois champs : le bouton **Mettre à jour** de la page du
+plugin va rechercher la branche choisie. Passer de `beta` à `stable` ou
+l'inverse se fait en modifiant la source, sans désinstaller.
+
+Après chaque mise à jour, installez les dépendances si la page du plugin le
+demande, puis redémarrez le démon.
 
 ## Mise en route
 
@@ -32,8 +62,8 @@ Jeedom installe lui-même les dépendances du plugin (Python et
    automatique** part toute seule. Cochez ce qu'elle a trouvé, indiquez le mot
    de passe, ajoutez.
 3. **Tester la connexion** dit ce que le plugin trouve au bout : version de
-   Recalbox, présence du bus d'événements, de quoi rappeler Jeedom, et de
-   l'outil d'arrêt propre.
+   Recalbox, et par quel chemin les événements arriveront — directement
+   depuis le bus de la console, ou par un relais posé là-bas.
 
 ### La détection automatique
 

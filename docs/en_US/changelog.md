@@ -3,6 +3,7 @@
 ## 1.1
 
 - Wake the console over the network, adaptive polling at rest, configurable games folder.
+- Health page: daemon, callback address, state of every console and its relay.
 - Dashboard tile: box art, temperature and load curves, arcade panel with the
   keys' real colours, measurements in the footer.
 - Cabinet hardware: board, LEDs, gamepads, machine, patron flavour.

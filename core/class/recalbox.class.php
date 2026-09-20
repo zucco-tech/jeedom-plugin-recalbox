@@ -372,6 +372,102 @@ class recalbox extends eqLogic
     }
 
     // ----------------------------------------------------------------
+    // Santé
+    // ----------------------------------------------------------------
+
+    /**
+     * Ce que la page Santé montre : l'état du plugin, puis une ligne par
+     * console — en ligne, version, relais, fraîcheur du relevé.
+     */
+    public static function health()
+    {
+        $retour = array();
+
+        $dependances = self::dependancy_info()['state'] === 'ok';
+        $retour[] = array(
+            'test' => __('Dépendances Python', __FILE__),
+            'result' => $dependances ? __('OK', __FILE__) : __('paramiko ne s\'importe pas', __FILE__),
+            'advice' => $dependances ? '' : __('Relancer l\'installation des dépendances', __FILE__),
+            'state' => $dependances,
+        );
+
+        $demon = self::deamon_info()['state'] === 'ok';
+        $retour[] = array(
+            'test' => __('Démon', __FILE__),
+            'result' => $demon ? __('En fonctionnement', __FILE__) : __('Arrêté', __FILE__),
+            'advice' => $demon ? '' : __('Démarrer le démon depuis la page du plugin', __FILE__),
+            'state' => $demon,
+        );
+
+        /* Le relais appelle Jeedom par le réseau : une adresse en 127.0.0.1
+           ne mène nulle part depuis une console. */
+        $url = self::urlJeedom();
+        $locale = (strpos($url, '127.0.0.1') !== false || strpos($url, 'localhost') !== false);
+        $retour[] = array(
+            'test' => __('Adresse de Jeedom vue des consoles', __FILE__),
+            'result' => $url,
+            'advice' => $locale
+                ? __('Cette adresse n\'est joignable que depuis Jeedom : renseignez-la dans la configuration du plugin', __FILE__)
+                : '',
+            'state' => !$locale,
+        );
+
+        foreach (eqLogic::byType('recalbox', true) as $eqLogic) {
+            $valeur = function ($logical) use ($eqLogic) {
+                $cmd = $eqLogic->getCmd('info', $logical);
+                return is_object($cmd) ? (string) $cmd->execCmd() : '';
+            };
+            $enLigne = $valeur('en_ligne') === '1';
+            $details = array();
+            if ($enLigne) {
+                if ($valeur('version') !== '') {
+                    $details[] = __('Recalbox', __FILE__) . ' ' . $valeur('version');
+                }
+                if ($valeur('carte') !== '') {
+                    $details[] = $valeur('carte');
+                }
+                /* La fraîcheur du relevé : un démon qui tourne sans plus
+                   parler à une console se voit ici. */
+                $cmd = $eqLogic->getCmd('info', 'en_ligne');
+                $date = is_object($cmd) ? $cmd->getCollectDate() : '';
+                if ($date !== '' && $date !== null) {
+                    $details[] = __('relevé', __FILE__) . ' ' . date('H:i:s', strtotime($date));
+                }
+            }
+            $retour[] = array(
+                'test' => $eqLogic->getName() . ' (' . $eqLogic->getConfiguration('hote', '?') . ')',
+                'result' => $enLigne
+                    ? __('En ligne', __FILE__) . (empty($details) ? '' : ' — ' . implode(' · ', $details))
+                    : __('Hors ligne', __FILE__),
+                'advice' => $enLigne ? '' : __('Console éteinte, ou SSH inaccessible : utilisez « Tester la connexion »', __FILE__),
+                'state' => $enLigne,
+            );
+
+            if ((int) $eqLogic->getConfiguration('relais', 1) === 1) {
+                $relais = $valeur('dernier_evenement') !== '';
+                $retour[] = array(
+                    'test' => '— ' . __('relais d\'événements', __FILE__),
+                    'result' => $relais
+                        ? __('Actif', __FILE__) . ' — ' . __('dernier événement', __FILE__) . ' : ' . $valeur('dernier_evenement')
+                        : __('Aucun événement reçu', __FILE__),
+                    'advice' => $relais ? '' : __('Réinstallez le relais depuis la console, et vérifiez que mosquitto et curl sont présents', __FILE__),
+                    'state' => $relais,
+                );
+            }
+        }
+
+        if (count($retour) === 3) {
+            $retour[] = array(
+                'test' => __('Consoles', __FILE__),
+                'result' => __('Aucune console', __FILE__),
+                'advice' => __('Ajoutez-en une depuis la page du plugin : la détection la trouvera', __FILE__),
+                'state' => false,
+            );
+        }
+        return $retour;
+    }
+
+    // ----------------------------------------------------------------
     // Dialogue avec le démon
     // ----------------------------------------------------------------
 

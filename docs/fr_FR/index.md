@@ -225,6 +225,35 @@ console : le plugin se contentera de ses relevés.
 - La commande **Commande SSH** exécute sur la console le texte qu'on lui
   passe. Elle n'est créée que si vous cochez son groupe.
 
+# La page Santé
+
+`Analyse → Santé` donne l'état du plugin en une page : dépendances, démon,
+adresse de Jeedom vue des consoles, puis une ligne par console — en ligne ou
+non, version de Recalbox, carte détectée, heure du dernier relevé — et une
+ligne pour son relais d'événements. Chaque manquement est accompagné de ce
+qu'il faut faire.
+
+# Exemples de scénarios
+
+**Éteindre la borne oubliée.** Déclencheur : l'heure, à minuit. Condition :
+`Jeu en cours == 0`. Action : `Éteindre`. La borne ne passe pas la nuit
+allumée dans les menus.
+
+**Tamiser la pièce quand un jeu démarre.** Déclencheur : la commande
+`Jeu en cours` passe à 1. Actions : baisser l'éclairage, allumer le bandeau
+LED derrière l'écran. Le retour aux menus fait l'inverse.
+
+**Prévenir sur la borne.** Action : `Faire clignoter les LEDs`, depuis
+n'importe quel scénario — la machine à laver qui finit, quelqu'un à la porte.
+Les touches reprennent ensuite leurs couleurs.
+
+**Surveiller la chauffe.** Déclencheur : `Température > 80`. Action : une
+notification. La courbe de la tuile montre déjà la tendance ; le scénario
+prévient quand vous ne regardez pas.
+
+**Lancer le jeu du soir.** Action : `Lancer un jeu`, titre `snes`, message le
+chemin de la ROM — l'onglet Jeux le copie d'un clic.
+
 # Foire aux questions
 
 ## La console reste hors ligne

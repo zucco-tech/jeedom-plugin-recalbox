@@ -220,6 +220,35 @@ plugin will make do with its polls.
 - The **SSH command** runs on the console whatever it is given. It is only
   created if you tick its group.
 
+# The Health page
+
+`Analysis → Health` gives the plugin's state on one page: dependencies,
+daemon, Jeedom address as the consoles see it, then one line per console —
+online or not, Recalbox version, detected board, time of the last poll — and
+one line for its event relay. Every shortcoming comes with what to do about
+it.
+
+# Scenario examples
+
+**Switch off a forgotten cabinet.** Trigger: time, midnight. Condition:
+`Game running == 0`. Action: `Shut down`. The cabinet no longer spends the
+night sitting in the menus.
+
+**Dim the room when a game starts.** Trigger: `Game running` turns to 1.
+Actions: lower the lights, switch on the LED strip behind the screen. Going
+back to the menus does the opposite.
+
+**Warn on the cabinet.** Action: `Blink the LEDs`, from any scenario — the
+washing machine finishing, someone at the door. The keys then go back to
+their colours.
+
+**Watch the heat.** Trigger: `Temperature > 80`. Action: a notification. The
+tile's curve already shows the trend; the scenario warns you when you are not
+looking.
+
+**Launch the evening's game.** Action: `Launch a game`, title `snes`, message
+the ROM path — the Games tab copies it in one click.
+
 # Frequently asked questions
 
 ## The console stays offline

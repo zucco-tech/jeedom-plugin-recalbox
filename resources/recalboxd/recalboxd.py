@@ -50,6 +50,7 @@ ATTENTE_RECONNEXION = (5, 10, 30, 60)
 # sur un système où pkill peut manquer.
 PID_RELAIS = '/tmp/jeedom-recalbox.pid'
 
+CHEMIN_HOTES = None       # fichier des empreintes SSH, fixé au démarrage
 CHEMIN_ROMS = '/recalbox/share/roms'
 CHEMIN_RELAIS = '/recalbox/share/userscripts/jeedom-recalbox(permanent).sh'
 CONF_RECALBOX = '/recalbox/share/system/recalbox.conf'
@@ -76,6 +77,7 @@ def signature_de(config):
             str(config.get('cle') or '').strip(),
             max(5, int(config.get('intervalle') or 10)),
             bool(int(config.get('relais') or 0)),
+            str(config.get('jeton') or ''),
             str(config.get('name') or ''))
 
 
@@ -340,6 +342,7 @@ class Console:
         self.cle = str(config.get('cle') or '').strip()
         self.intervalle = max(5, int(config.get('intervalle') or 10))
         self.relais_voulu = bool(int(config.get('relais') or 0))
+        self.jeton = str(config.get('jeton') or '')
         self.jeedom = jeedom
         self.relais_modele = relais_modele
         self.callback = callback
@@ -357,7 +360,7 @@ class Console:
 
     def signature(self):
         return (self.hote, self.port, self.utilisateur, self.motdepasse, self.cle,
-                self.intervalle, self.relais_voulu, self.nom)
+                self.intervalle, self.relais_voulu, self.jeton, self.nom)
 
     def arreter(self):
         self.fin.set()
@@ -376,9 +379,15 @@ class Console:
 
     def _connecter(self):
         client = paramiko.SSHClient()
-        # La console est sur le réseau local et son empreinte change à chaque
-        # réinstallation : on accepte la clé plutôt que d'obliger l'utilisateur
-        # à tenir un known_hosts dans Jeedom.
+        # Première rencontre : on retient l'empreinte de la console. Ensuite,
+        # si elle change, paramiko refuse la connexion — quelqu'un s'est mis
+        # au milieu, ou la console a été réinstallée. Dans ce dernier cas,
+        # « oublier l'empreinte » repart d'une page blanche.
+        if CHEMIN_HOTES:
+            try:
+                client.load_host_keys(CHEMIN_HOTES)
+            except IOError as exc:
+                log.warning('empreintes SSH illisibles (%s) : %s', CHEMIN_HOTES, exc)
         client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
         parametres = {
             'hostname': self.hote,
@@ -429,6 +438,10 @@ class Console:
                 attente = 0
                 self._changer({'en_ligne': 1})
                 self._session()
+            except paramiko.BadHostKeyException as exc:
+                log.error("%s : l'empreinte SSH de la console a changé. Si vous venez de la "
+                          "réinstaller, utilisez « oublier l'empreinte » ; sinon, quelqu'un "
+                          "répond à sa place. (%s)", self.etiquette, exc)
             except Exception as exc:
                 log.warning('%s : %s', self.etiquette, exc)
             finally:
@@ -589,7 +602,7 @@ class Console:
     def _contenu_relais(self):
         return (self.relais_modele
                 .replace('@URL@', self.callback)
-                .replace('@APIKEY@', self.apikey)
+                .replace('@TOKEN@', self.jeton)
                 .replace('@EQID@', str(self.eq_id)))
 
     def _arreter_relais(self):
@@ -683,12 +696,16 @@ class Console:
     # -- ordres ------------------------------------------------------------
 
     def executer(self, action, valeur=None):
+        if action == 'oublier_cle':
+            return oublier_empreinte(self.hote, self.port)
         if self.client is None:
             raise RuntimeError('%s : console hors ligne' % self.etiquette)
 
         if action == 'rafraichir':
             self.reveil.set()
             return 'relevé demandé'
+        if action == 'oublier_cle':
+            return oublier_empreinte(self.hote, self.port)
         if action == 'retirer_relais':
             self.relais_voulu = False
             self._supprimer_relais()
@@ -869,6 +886,22 @@ class Parc:
             console.arreter()
 
 
+def oublier_empreinte(hote, port):
+    """Retire ce que l'on savait de la console : la prochaine connexion
+    apprendra sa nouvelle empreinte."""
+    if not CHEMIN_HOTES or not os.path.exists(CHEMIN_HOTES):
+        return 'aucune empreinte retenue'
+    hotes = paramiko.HostKeys(CHEMIN_HOTES)
+    noms = [hote] if int(port) == 22 else ['[%s]:%d' % (hote, int(port))]
+    retires = 0
+    for nom in noms:
+        if hotes.lookup(nom) is not None:
+            del hotes[nom]
+            retires += 1
+    hotes.save(CHEMIN_HOTES)
+    return 'empreinte oubliée' if retires else 'aucune empreinte pour cette console'
+
+
 def tester(config):
     """Ouvre une connexion le temps de dire si elle tient, et ce qu'il y a au bout."""
     console = Console.__new__(Console)
@@ -967,6 +1000,12 @@ def main():
         format='[%(asctime)s][%(levelname)s] %(message)s',
         datefmt='%Y-%m-%d %H:%M:%S', stream=sys.stdout)
     logging.getLogger('paramiko').setLevel(logging.WARNING)
+
+    global CHEMIN_HOTES
+    CHEMIN_HOTES = os.path.join(os.path.dirname(os.path.abspath(args.pid)), 'known_hosts')
+    if not os.path.exists(CHEMIN_HOTES):
+        open(CHEMIN_HOTES, 'a').close()
+        os.chmod(CHEMIN_HOTES, 0o600)
 
     modele = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'agent',
                           'jeedom-recalbox.sh')

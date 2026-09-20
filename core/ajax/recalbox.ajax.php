@@ -40,6 +40,12 @@ try {
         ajax::success($reponse['resultat'] ?? array());
     }
 
+    if (init('action') == 'oublier') {
+        $reponse = recalbox::parler(array('action' => 'executer', 'eqId' => init('id'),
+            'ordre' => 'oublier_cle'));
+        ajax::success($reponse['resultat'] ?? '');
+    }
+
     if (init('action') == 'relais') {
         recalbox::parler(array('action' => 'relais', 'eqId' => init('id')));
         ajax::success(__('Relais d\'événements réinstallé', __FILE__));

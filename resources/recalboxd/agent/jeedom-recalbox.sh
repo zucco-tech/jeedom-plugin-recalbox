@@ -10,12 +10,16 @@
 # faut donc être ici, sur la console, pour l'entendre. À chaque message, on
 # poste l'événement et le fichier d'état du frontend à Jeedom.
 #
+# Le jeton ci-dessous n'ouvre rien d'autre que l'annonce des événements de
+# cette console : ce dossier est partagé sur le réseau par Recalbox, la clé
+# d'API de Jeedom n'y a pas sa place.
+#
 # Écrit en shell POSIX, pour BusyBox. Ne pas modifier : le plugin réécrit ce
 # fichier dès qu'il diffère de son modèle.
 # ---------------------------------------------------------------------------
 
 URL='@URL@'
-APIKEY='@APIKEY@'
+TOKEN='@TOKEN@'
 EQID='@EQID@'
 
 ETAT=/tmp/es_state.inf
@@ -50,7 +54,7 @@ poster() {
 
 envoyer() {
     etat=$(b64 < "$ETAT" 2>/dev/null | tr -d '\n')
-    poster "{\"apikey\":\"$APIKEY\",\"eqId\":$EQID,\"event\":\"$1\",\"state\":\"$etat\"}"
+    poster "{\"token\":\"$TOKEN\",\"eqId\":$EQID,\"event\":\"$1\",\"state\":\"$etat\"}"
 }
 
 # Au lancement, on annonce l'état courant : Jeedom n'attend pas le prochain

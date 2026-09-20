@@ -101,6 +101,19 @@ $('#bt_testerConnexion').on('click', function () {
   });
 });
 
+$('#bt_oublier').on('click', function () {
+  var id = $('.eqLogicAttr[data-l1key=id]').value();
+  if (!id) { return; }
+  $.ajax({
+    type: 'POST',
+    url: 'plugins/recalbox/core/ajax/recalbox.ajax.php',
+    data: { action: 'oublier', id: id },
+    dataType: 'json',
+    error: function (request, status, error) { handleAjaxError(request, status, error); },
+    success: function (data) { $('#div_alert').showAlert({ message: data.result, level: 'success' }); }
+  });
+});
+
 $('#bt_relais').on('click', function () {
   var id = $('.eqLogicAttr[data-l1key=id]').value();
   if (!id) {

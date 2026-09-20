@@ -82,6 +82,12 @@ class recalbox extends eqLogic
        branchée en HDMI, elles ne feraient rien : on ne les affiche pas. */
     const COMMANDES_ECRAN = array('luminosite', 'ecran_on', 'ecran_off', 'luminosite_regler');
 
+    /* « Commande SSH » exécute sur la console le texte qu'on lui donne. C'est
+       utile pour rattraper une version de Recalbox qui ne répond pas comme
+       les autres, mais toute personne autorisée à agir sur l'équipement peut
+       alors faire exécuter n'importe quoi : on ne la crée que sur demande. */
+    const COMMANDES_LIBRES = array('commande');
+
     // ----------------------------------------------------------------
     // Dépendances
     // ----------------------------------------------------------------
@@ -406,6 +412,7 @@ class recalbox extends eqLogic
                 'cle'          => trim($eqLogic->getConfiguration('cle', '')),
                 'intervalle'   => (int) $eqLogic->getConfiguration('intervalle', self::INTERVALLE_DEFAUT),
                 'relais'       => (int) $eqLogic->getConfiguration('relais', 1),
+                'jeton'        => $eqLogic->jeton(),
             );
         }
         try {
@@ -901,6 +908,26 @@ class recalbox extends eqLogic
         return (int) $this->getConfiguration('ecran', 0) === 1;
     }
 
+    /**
+     * Le jeton que le relais présente en appelant Jeedom.
+     *
+     * Le relais vit dans /recalbox/share, que Recalbox partage en Samba sans
+     * mot de passe : ce qu'il contient est lisible de tout le réseau. On n'y
+     * met donc pas la clé d'API du plugin, qui ouvre l'API de Jeedom, mais un
+     * jeton propre à cette console, qui ne permet qu'une chose — annoncer les
+     * événements de cette console-là.
+     */
+    public function jeton()
+    {
+        $jeton = (string) utils::decrypt($this->getConfiguration('jeton', ''));
+        if (strlen($jeton) < 32) {
+            $jeton = bin2hex(random_bytes(20));
+            $this->setConfiguration('jeton', utils::encrypt($jeton));
+            $this->save(true);
+        }
+        return $jeton;
+    }
+
     public function preSave()
     {
         if (trim((string) $this->getConfiguration('utilisateur', '')) === '') {
@@ -964,8 +991,15 @@ class recalbox extends eqLogic
             }
             $ordre++;
         }
+        $libre = (int) $this->getConfiguration('sshlibre', 0) === 1;
         foreach (self::ACTIONS as $logical => $def) {
             $cmd = $this->getCmd('action', $logical);
+            if (!$libre && in_array($logical, self::COMMANDES_LIBRES)) {
+                if (is_object($cmd)) {
+                    $cmd->remove();
+                }
+                continue;
+            }
             if (!$ecran && in_array($logical, self::COMMANDES_ECRAN)) {
                 if (is_object($cmd)) {
                     $cmd->remove();

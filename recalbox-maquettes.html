@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plugin Recalbox pour Jeedom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Libre+Franklin:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+:root{
+  --ground:#EEF1F4; --surface:#FFFFFF; --surface-2:#F7F9FA; --sunk:#E8EDF1;
+  --line:#D3DCE3; --line-soft:#E3EAEF;
+  --ink:#16202B; --ink-2:#43535F; --ink-3:#73838F;
+  --accent:#0E7C86; --accent-soft:#DCEEEF; --accent-line:#9CCBCE;
+  --cloud:#8A6A3B; --cloud-soft:#F1E8D8; --cloud-line:#D8C49B;
+  --hot:#C2451C; --ok:#2F7A43;
+  --shadow:0 1px 2px rgba(22,32,43,.06), 0 10px 30px -14px rgba(22,32,43,.22);
+  --r:10px;
+  /* --- palette Jeedom 4.6, thème sombre par défaut : fixe, c'est une capture --- */
+  --j-bg:#1D2830; --j-panel:#26333D; --j-panel-2:#2C3B46; --j-head:#33444F;
+  --j-line:#3C4E5A; --j-line-2:#485D6B;
+  --j-txt:#D6DEE4; --j-txt-2:#93A4B1; --j-txt-3:#6E818F;
+  --j-input:#1A242C;
+  --j-blue:#3B8AC4; --j-green:#4B9E4B; --j-red:#C64A45; --j-orange:#E09B3D; --j-cyan:#3FA9BE;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#0F1720; --surface:#18222C; --surface-2:#1D2833; --sunk:#131C24;
+    --line:#2C3B47; --line-soft:#233039;
+    --ink:#E7EDF2; --ink-2:#B0C0CB; --ink-3:#7E909D;
+    --accent:#41B4B9; --accent-soft:#12333A; --accent-line:#2A6A70;
+    --cloud:#C9A46A; --cloud-soft:#2B2416; --cloud-line:#5C4B2B;
+    --hot:#E8794F; --ok:#63B97A;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 32px -16px rgba(0,0,0,.75);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0F1720; --surface:#18222C; --surface-2:#1D2833; --sunk:#131C24;
+  --line:#2C3B47; --line-soft:#233039;
+  --ink:#E7EDF2; --ink-2:#B0C0CB; --ink-3:#7E909D;
+  --accent:#41B4B9; --accent-soft:#12333A; --accent-line:#2A6A70;
+  --cloud:#C9A46A; --cloud-soft:#2B2416; --cloud-line:#5C4B2B;
+  --hot:#E8794F; --ok:#63B97A;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 32px -16px rgba(0,0,0,.75);
+}
+*{box-sizing:border-box}
+body{background:var(--ground); color:var(--ink);
+  font-family:"Libre Franklin",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:16px; line-height:1.6; -webkit-font-smoothing:antialiased;}
+.wrap{max-width:1080px; margin:0 auto; padding:40px 24px 96px;}
+h1,h2,h3,h4{font-family:"Archivo",sans-serif; text-wrap:balance; margin:0; line-height:1.15;}
+p{margin:0}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace; font-variant-numeric:tabular-nums;}
+.eyebrow{font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+  letter-spacing:.16em; text-transform:uppercase; color:var(--accent);}
+
+header{display:flex; flex-direction:column; gap:18px; padding-bottom:32px;}
+h1{font-size:clamp(34px,5.2vw,54px); font-weight:700; letter-spacing:-.022em;}
+.standfirst{font-size:18px; line-height:1.55; color:var(--ink-2); max-width:62ch;}
+.caveat{display:flex; gap:10px; align-items:baseline; font-size:13.5px; color:var(--ink-2);
+  background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent);
+  border-radius:0 var(--r) var(--r) 0; padding:12px 16px; max-width:72ch;}
+.caveat b{color:var(--ink); font-weight:600;}
+
+section{padding-top:54px;}
+.sec-head{display:flex; flex-direction:column; gap:8px; margin-bottom:24px;}
+h2{font-size:26px; font-weight:600; letter-spacing:-.015em;}
+.sec-head p{color:var(--ink-2); font-size:15.5px; max-width:66ch;}
+h3.sub{font-size:17px; font-weight:600; margin-bottom:10px;}
+
+/* argument central */
+.pitch{background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent);
+  border-radius:0 var(--r) var(--r) 0; padding:20px 22px; display:flex; flex-direction:column; gap:10px;}
+.pitch h3{font-size:19px; font-weight:600;}
+.pitch p{font-size:15.5px; color:var(--ink-2); max-width:68ch;}
+.pitch p b{color:var(--ink); font-weight:600;}
+
+/* comparatif */
+table.cmp{width:100%; border-collapse:collapse; font-size:14px; margin-top:22px;
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--r); overflow:hidden;}
+table.cmp th{text-align:left; font-family:"JetBrains Mono",monospace; font-size:10.5px;
+  letter-spacing:.1em; text-transform:uppercase; color:var(--ink-3); font-weight:500;
+  padding:11px 14px; background:var(--surface-2); border-bottom:1px solid var(--line);}
+table.cmp td{padding:11px 14px; border-bottom:1px solid var(--line-soft); color:var(--ink-2); vertical-align:top;}
+table.cmp tr:last-child td{border-bottom:0;}
+table.cmp td:first-child{color:var(--ink); font-weight:500; width:27%;}
+table.cmp td.win{color:var(--accent); font-weight:500;}
+table.cmp td.meh{color:var(--cloud);}
+
+/* arbo */
+.tree{background:var(--surface); border:1px solid var(--line); border-radius:var(--r);
+  padding:18px 20px; overflow-x:auto;}
+.tree pre{margin:0; font-family:"JetBrains Mono",monospace; font-size:12.5px; line-height:1.85; color:var(--ink-2);}
+.tree .d{color:var(--accent); font-weight:500;}
+.tree .n{color:var(--ink-3);}
+.tree .hi{color:var(--ink); font-weight:500;}
+
+/* ===== capture Jeedom ===== */
+.shot{display:flex; flex-direction:column; gap:8px; margin-top:6px;}
+.shot-cap{font-family:"JetBrains Mono",monospace; font-size:10.5px; letter-spacing:.1em;
+  text-transform:uppercase; color:var(--ink-3);}
+.jd{background:var(--j-bg); border:1px solid var(--line); border-radius:var(--r);
+  box-shadow:var(--shadow); overflow:hidden; color:var(--j-txt);
+  font-family:"Libre Franklin",sans-serif; font-size:13px; line-height:1.5;}
+.jd *{box-sizing:border-box}
+.jd-bar{display:flex; align-items:center; gap:10px; padding:9px 14px; background:var(--j-head);
+  border-bottom:1px solid var(--j-line); flex-wrap:wrap;}
+.jd-bar .bc{font-size:12.5px; color:var(--j-txt-2);}
+.jd-bar .bc b{color:var(--j-txt); font-weight:600;}
+.jd-bar .sp{margin-left:auto; display:flex; gap:6px; flex-wrap:wrap;}
+.jb{font-size:11.5px; padding:4px 10px; border-radius:3px; border:1px solid var(--j-line-2);
+  background:var(--j-panel-2); color:var(--j-txt); white-space:nowrap;}
+.jb.g{background:var(--j-green); border-color:var(--j-green); color:#F2F8F2;}
+.jb.r{background:var(--j-red); border-color:var(--j-red); color:#FCF3F2;}
+.jb.b{background:var(--j-blue); border-color:var(--j-blue); color:#F1F7FC;}
+.jb.o{background:var(--j-orange); border-color:var(--j-orange); color:#2B1E08;}
+.jd-body{padding:14px;}
+
+/* bandeau démon / dépendances */
+.stat{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+.stat .s{background:var(--j-panel); border:1px solid var(--j-line); border-radius:5px; padding:11px 13px;
+  display:flex; flex-direction:column; gap:5px;}
+.stat .s .sl{font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--j-txt-3);}
+.stat .s .sv{display:flex; align-items:center; gap:7px; font-size:13.5px; font-weight:600;}
+.dot{width:9px; height:9px; border-radius:50%; display:block; flex-shrink:0;}
+.dot.g{background:var(--j-green);} .dot.o{background:var(--j-orange);}
+.stat .s .sd{font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--j-txt-3);}
+
+/* tuiles équipements */
+.thumbs{display:grid; grid-template-columns:repeat(5,1fr); gap:10px;}
+.th{background:var(--j-panel); border:1px solid var(--j-line); border-radius:5px; padding:12px 8px;
+  display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; min-height:132px;
+  justify-content:center;}
+.th.sel{border-color:var(--j-blue); box-shadow:inset 0 0 0 1px var(--j-blue);}
+.th .ico{width:52px; height:44px; display:grid; place-items:center;}
+.th .nm{font-size:12px; font-weight:600; line-height:1.3; word-break:break-word;}
+.th .sub{font-family:"JetBrains Mono",monospace; font-size:10px; color:var(--j-txt-3);}
+.th .tag{font-family:"JetBrains Mono",monospace; font-size:9px; letter-spacing:.06em;
+  text-transform:uppercase; padding:2px 6px; border-radius:3px;}
+.tag.loc{background:#12414A; color:#6FD3DC;} .tag.cld{background:#3E3418; color:#E0B96A;}
+.tag.off{background:#33404A; color:#8A9BA7;}
+.th.add{border-style:dashed; color:var(--j-txt-2);}
+.th.add .plus{font-family:"Archivo",sans-serif; font-size:30px; font-weight:500; line-height:1; color:var(--j-txt-2);}
+
+/* onglets */
+.tabs{display:flex; gap:2px; border-bottom:1px solid var(--j-line); margin-bottom:14px;}
+.tab{font-size:12.5px; padding:8px 15px; border:1px solid transparent; border-bottom:0;
+  border-radius:4px 4px 0 0; color:var(--j-txt-2);}
+.tab.on{background:var(--j-panel); border-color:var(--j-line); color:var(--j-txt); font-weight:600;
+  margin-bottom:-1px; padding-bottom:9px;}
+
+/* formulaire jeedom */
+.fcols{display:grid; grid-template-columns:1fr 1fr; gap:22px;}
+fieldset{border:0; margin:0; padding:0;}
+legend{font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--j-txt-2); padding:0 0 9px; border-bottom:1px solid var(--j-line);
+  margin-bottom:11px; width:100%;}
+.fg{display:grid; grid-template-columns:120px 1fr; gap:10px; align-items:center; padding:5px 0;}
+.fg > label{font-size:12.5px; color:var(--j-txt-2); text-align:right;}
+.inp{background:var(--j-input); border:1px solid var(--j-line-2); border-radius:3px;
+  padding:5px 9px; font-size:12.5px; color:var(--j-txt); min-height:29px; display:flex; align-items:center;}
+.inp.mono{font-family:"JetBrains Mono",monospace; font-size:12px;}
+.inp.sel::after{content:"\25BE"; margin-left:auto; color:var(--j-txt-3); font-size:10px;}
+.inp.ph{color:var(--j-txt-3);}
+.chk{display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--j-txt);}
+.box{width:14px; height:14px; border-radius:2px; border:1px solid var(--j-line-2);
+  background:var(--j-input); display:grid; place-items:center; flex-shrink:0;}
+.box.on{background:var(--j-blue); border-color:var(--j-blue); color:#fff; font-size:10px; font-weight:700;}
+.hint{grid-column:2; font-size:11px; color:var(--j-txt-3); line-height:1.45;}
+.radios{display:flex; gap:6px;}
+.radio{font-size:11.5px; padding:5px 11px; border-radius:3px; border:1px solid var(--j-line-2);
+  background:var(--j-input); color:var(--j-txt-2);}
+.radio.on{background:var(--j-blue); border-color:var(--j-blue); color:#fff; font-weight:600;}
+
+/* table commandes */
+.tw{overflow-x:auto;}
+table.jt{width:100%; min-width:680px; border-collapse:collapse; font-size:12px;}
+table.jt th{text-align:left; font-size:10.5px; letter-spacing:.07em; text-transform:uppercase;
+  color:var(--j-txt-3); font-weight:500; padding:8px 9px; border-bottom:1px solid var(--j-line);
+  background:var(--j-panel-2); white-space:nowrap;}
+table.jt td{padding:6px 9px; border-bottom:1px solid var(--j-line); vertical-align:middle;}
+table.jt tr:last-child td{border-bottom:0;}
+.cellinp{background:var(--j-input); border:1px solid var(--j-line-2); border-radius:3px;
+  padding:4px 7px; font-size:11.5px; color:var(--j-txt); display:inline-flex; align-items:center;
+  gap:5px; min-height:25px; white-space:nowrap;}
+.cellinp.s::after{content:"\25BE"; color:var(--j-txt-3); font-size:9px; margin-left:3px;}
+.cellinp.k{font-family:"JetBrains Mono",monospace; font-size:11px;}
+.icos{display:flex; gap:5px; align-items:center;}
+.ic{width:23px; height:23px; border-radius:3px; border:1px solid var(--j-line-2); background:var(--j-panel-2);
+  display:grid; place-items:center; font-size:11px; color:var(--j-txt-2);}
+.ic.r{border-color:var(--j-red); color:var(--j-red);}
+.chks{display:flex; gap:9px;}
+
+/* modale découverte */
+.modal{background:var(--j-panel); border:1px solid var(--j-line-2); border-radius:6px; overflow:hidden;}
+.modal-h{display:flex; align-items:center; gap:10px; padding:11px 15px; background:var(--j-head);
+  border-bottom:1px solid var(--j-line);}
+.modal-h h4{font-size:14px; font-weight:600; flex:1;}
+.modal-h .x{color:var(--j-txt-3); font-size:15px;}
+.modal-b{padding:14px 15px; display:flex; flex-direction:column; gap:12px;}
+.scanline{display:flex; align-items:center; gap:10px; font-family:"JetBrains Mono",monospace;
+  font-size:11.5px; color:var(--j-txt-2); flex-wrap:wrap;}
+.pbar{flex:1; min-width:120px; height:5px; border-radius:3px; background:var(--j-input); overflow:hidden;}
+.pbar i{display:block; height:100%; width:100%; background:var(--j-cyan);}
+.found{display:flex; flex-direction:column; gap:7px;}
+.fr{display:flex; align-items:center; gap:11px; padding:9px 11px; background:var(--j-panel-2);
+  border:1px solid var(--j-line); border-radius:4px; flex-wrap:wrap;}
+.fr .fi{font-family:"JetBrains Mono",monospace; font-size:12px; color:var(--j-cyan); min-width:108px;}
+.fr .fn{font-size:12.5px; font-weight:600;}
+.fr .fm{font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--j-txt-3);}
+.fr .fb{margin-left:auto;}
+
+/* bilan */
+.cost{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+.col{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:18px 20px;
+  display:flex; flex-direction:column; gap:11px;}
+.col h3{font-size:16px; font-weight:600; display:flex; align-items:center; gap:9px;}
+.col h3 .mk{font-family:"JetBrains Mono",monospace; font-size:10px; letter-spacing:.08em;
+  padding:3px 7px; border-radius:3px; text-transform:uppercase;}
+.col.pro h3 .mk{background:var(--accent-soft); color:var(--accent);}
+.col.con h3 .mk{background:var(--cloud-soft); color:var(--cloud);}
+.col ul{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:9px;}
+.col li{font-size:14px; color:var(--ink-2); line-height:1.5; padding-left:16px; position:relative;}
+.col li::before{content:""; position:absolute; left:0; top:.62em; width:6px; height:1.5px; background:var(--ink-3);}
+.col li b{color:var(--ink); font-weight:600;}
+
+.verdict{margin-top:22px; background:var(--surface); border:1px solid var(--line);
+  border-left:3px solid var(--accent); border-radius:0 var(--r) var(--r) 0; padding:20px 22px;
+  display:flex; flex-direction:column; gap:9px;}
+.verdict h3{font-size:18px; font-weight:600;}
+.verdict p{font-size:15.5px; color:var(--ink-2); max-width:68ch;}
+.verdict p b{color:var(--ink); font-weight:600;}
+
+footer{margin-top:58px; padding-top:20px; border-top:1px solid var(--line);
+  font-size:12.5px; color:var(--ink-3); display:flex; gap:16px; flex-wrap:wrap;}
+
+@media (max-width:900px){
+  .fcols{grid-template-columns:1fr;} .thumbs{grid-template-columns:repeat(3,1fr);}
+  .cost{grid-template-columns:1fr;} .stat{grid-template-columns:1fr;}
+  .fg{grid-template-columns:1fr; gap:4px;} .fg > label{text-align:left;} .hint{grid-column:1;}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style><style>
+/* --- ajouts propres à Recalbox : jaquettes, tuile de dashboard --- */
+.jaq{border-radius:4px; display:flex; align-items:flex-end; padding:8px; color:#fff;
+  font-family:"JetBrains Mono",monospace; font-size:10px; line-height:1.2;}
+.jaq.smw{background:#B8342C;} .jaq.zel{background:#2F6F5A;} .jaq.met{background:#4A4192;}
+.jaq.kart{background:#8A5A12;} .jaq.son{background:#145C63;} .jaq.sf2{background:#7A2E4A;}
+.jaq.vide{background:var(--j-panel-2); border:1px dashed var(--j-line-2); color:var(--j-txt-3);
+  align-items:center; justify-content:center;}
+.grille-jeux{display:grid; grid-template-columns:repeat(5,1fr); gap:10px;}
+.grille-jeux .nm{font-size:11.5px; color:var(--j-txt); margin-top:5px; line-height:1.3;}
+.tuile{background:var(--j-panel); border:1px solid var(--j-line); border-radius:5px; overflow:hidden;}
+.tuile-h{display:flex; align-items:center; gap:8px; padding:8px 11px; background:var(--j-panel-2);
+  border-bottom:1px solid var(--j-line); font-size:12.5px; font-weight:600; color:var(--j-txt);}
+.tuile-b{padding:11px;}
+.pill{font-family:"JetBrains Mono",monospace; font-size:9.5px; letter-spacing:.05em;
+  padding:2px 7px; border-radius:3px; text-transform:uppercase;}
+.pill.ok{background:#1E3D24; color:#7FCE8A;} .pill.off{background:#33404A; color:#8A9BA7;}
+.pill.info{background:#12414A; color:#6FD3DC;}
+.jauge{height:4px; border-radius:2px; background:var(--j-input); position:relative;}
+.jauge i{position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:var(--j-blue);}
+.mesures{display:flex; gap:14px; font-family:"JetBrains Mono",monospace; font-size:10.5px;
+  color:var(--j-txt-3); padding:8px 11px; border-top:1px solid var(--j-line);}
+.deux{display:grid; grid-template-columns:2fr 1fr; gap:12px;}
+.secu{display:grid; grid-template-columns:repeat(3,1fr); gap:14px;}
+.secu .c{background:var(--surface); border:1px solid var(--line); border-radius:var(--r);
+  padding:16px 18px; display:flex; flex-direction:column; gap:7px;}
+.secu .c h4{font-size:14.5px; font-weight:600;}
+.secu .c p{font-size:13.5px; color:var(--ink-2); line-height:1.5;}
+.secu .c .mk{font-family:"JetBrains Mono",monospace; font-size:9.5px; letter-spacing:.08em;
+  text-transform:uppercase; padding:3px 7px; border-radius:3px; align-self:flex-start;
+  background:var(--accent-soft); color:var(--accent);}
+@media (max-width:900px){
+  .grille-jeux{grid-template-columns:repeat(3,1fr);} .deux{grid-template-columns:1fr;}
+  .secu{grid-template-columns:1fr;}
+}
+</style>
+
+<div class="wrap">
+
+<header>
+  <span class="eyebrow">Jeedom 4.6 &middot; plugin Recalbox</span>
+  <h1>Les consoles dans Jeedom</h1>
+  <p class="standfirst">Ce que le plugin donne à voir, écran par écran : ajouter une console, la régler, savoir ce qu&rsquo;elle fait, la piloter depuis le dashboard. Tout se passe sur le réseau local, en SSH.</p>
+  <div class="caveat"><b>Maquette.</b><span>Les écrans ci-dessous reproduisent l&rsquo;interface Jeedom&nbsp;4.6 telle qu&rsquo;elle se présente — fil d&rsquo;Ariane, onglets, tuiles, tableau de commandes. Ce sont des simulations, pas des captures de l&rsquo;installation.</span></div>
+</header>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">1 &middot; l&rsquo;installation</span>
+    <h2>La page des plugins</h2>
+    <p>Le démon est déclaré dans <span class="mono">info.json</span> : Jeedom le démarre, le surveille et le relance. La pastille et les boutons sont ceux du cœur, le plugin n&rsquo;invente rien.</p>
+  </div>
+  <div class="shot">
+    <span class="shot-cap">Plugins &rsaquo; Gestion des plugins &rsaquo; Recalbox</span>
+    <div class="jd">
+      <div class="jd-bar">
+        <span class="bc">Gestion des plugins &rsaquo; <b>Recalbox</b> <span class="mono">v1.0</span></span>
+        <span class="sp"><span class="jb">Configuration</span><span class="jb b">Documentation</span></span>
+      </div>
+      <div class="jd-body">
+        <div class="stat">
+          <div class="s"><span class="sl">Dépendances</span><span class="sv"><i class="dot g"></i>OK</span><span class="sd">paramiko 3.5.1</span></div>
+          <div class="s"><span class="sl">Démon</span><span class="sv"><i class="dot g"></i>En fonctionnement</span><span class="sd">PID 3187 &middot; depuis 2 j 06 h</span></div>
+          <div class="s"><span class="sl">Consoles</span><span class="sv"><i class="dot o"></i>1 / 2 en ligne</span><span class="sd">Salon &middot; chambre éteinte</span></div>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;">
+          <span class="jb g">Relancer le démon</span><span class="jb r">Arrêter</span>
+          <span class="jb">Relancer les dépendances</span><span class="jb">Voir les logs</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">2 &middot; l&rsquo;ajout</span>
+    <h2>La détection, plutôt qu&rsquo;un formulaire</h2>
+    <p>Une Recalbox s&rsquo;annonce d&rsquo;elle-même sur le réseau, en mDNS. Le plugin pose la question et affiche ce qui répond ; le balayage d&rsquo;une plage reste là pour les réseaux qui filtrent le multicast.</p>
+  </div>
+  <div class="shot">
+    <span class="shot-cap">Plugins &rsaquo; Objets connectés &rsaquo; Recalbox &rsaquo; Rechercher</span>
+    <div class="jd">
+      <div class="jd-bar">
+        <span class="bc"><b>Recalbox</b></span>
+        <span class="sp"><span class="jb b">Rechercher</span><span class="jb">Ajouter</span><span class="jb">Configuration</span></span>
+      </div>
+      <div class="jd-body">
+        <div class="modal">
+          <div class="modal-h"><h4>Rechercher mes consoles</h4><span class="x">&times;</span></div>
+          <div class="modal-b">
+            <div class="scanline"><span style="color:var(--j-cyan);">mDNS</span><span class="pbar"><i></i></span><span style="color:var(--j-txt-3);">2 réponses en 1,4 s</span></div>
+            <div class="found">
+              <div class="fr">
+                <span class="fi">192.168.1.30</span>
+                <span><span class="fn">RECALBOX</span> <span class="fm">recalbox 9.2.3 &middot; 00:11:22:33:44:55</span></span>
+                <span class="fb"><span class="jb g">Ajouter</span></span>
+              </div>
+              <div class="fr" style="opacity:.55;">
+                <span class="fi">192.168.1.47</span>
+                <span><span class="fn">borne-arcade</span> <span class="fm">déjà ajoutée</span></span>
+                <span class="fb"><span class="jb">Ouvrir</span></span>
+              </div>
+            </div>
+            <div class="fg" style="grid-template-columns:150px 1fr;">
+              <label>Mot de passe SSH</label>
+              <span class="inp mono">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span>
+              <span class="hint">Le compte <span class="mono">root</span> de la console&nbsp;: <span class="mono">recalboxroot</span> par défaut, ou celui du menu Réglages réseau.</span>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <div class="thumbs" style="grid-template-columns:repeat(4,1fr);">
+            <div class="th sel"><span class="ico" style="font-size:26px;">&#127918;</span><span class="nm">Recalbox salon</span><span class="sub">192.168.1.30</span><span class="tag loc">en ligne</span></div>
+            <div class="th"><span class="ico" style="font-size:26px;">&#127918;</span><span class="nm">Borne arcade</span><span class="sub">192.168.1.47</span><span class="tag loc">en ligne</span></div>
+            <div class="th"><span class="ico" style="font-size:26px; opacity:.45;">&#127918;</span><span class="nm">Recalbox chambre</span><span class="sub">192.168.1.52</span><span class="tag off">éteinte</span></div>
+            <div class="th add"><span class="plus">+</span><span class="nm">Ajouter</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">3 &middot; le réglage</span>
+    <h2>Quatre champs, et le reste replié</h2>
+    <p>Ce que le plugin peut constater, il ne le demande pas&nbsp;: le test de connexion voit déjà si le bus d&rsquo;événements est là, si l&rsquo;outil d&rsquo;arrêt propre existe, et si la machine a un rétroéclairage.</p>
+  </div>
+  <div class="shot">
+    <span class="shot-cap">Recalbox &rsaquo; Recalbox salon &rsaquo; Équipement</span>
+    <div class="jd">
+      <div class="jd-bar">
+        <span class="bc">Recalbox &rsaquo; <b>Recalbox salon</b></span>
+        <span class="sp"><span class="jb">Dupliquer</span><span class="jb g">Sauvegarder</span><span class="jb r">Supprimer</span></span>
+      </div>
+      <div class="jd-body">
+        <div class="tabs"><span class="tab on">Équipement</span><span class="tab">Jeux</span><span class="tab">Commandes</span></div>
+        <div class="fcols">
+          <div>
+            <div class="fg"><label>Nom</label><span class="inp">Recalbox salon</span></div>
+            <div class="fg"><label>Objet parent</label><span class="inp sel">Salon</span></div>
+            <div class="fg"><label>Catégorie</label><span class="chks"><span class="chk"><i class="box on">&check;</i>Multimédia</span><span class="chk"><i class="box"></i>Sécurité</span></span></div>
+            <div class="fg"><label>Activer</label><span class="chk"><i class="box on">&check;</i></span></div>
+            <div class="fg"><label>Visible</label><span class="chk"><i class="box on">&check;</i></span></div>
+          </div>
+          <div>
+            <div class="fg"><label>Adresse</label><span class="inp mono">recalbox.local</span></div>
+            <div class="fg"><label>Mot de passe</label><span class="inp mono">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</span></div>
+            <div class="fg"><label>Relevé</label><span class="inp" style="max-width:110px;">10 s</span></div>
+            <div class="fg"><label>Temps réel</label><span class="chk"><i class="box on">&check;</i>Suivre les jeux au démarrage</span>
+              <span class="hint">Pose sur la console un relais qui écoute le bus d&rsquo;EmulationStation.</span></div>
+            <div class="fg"><label></label><span style="display:flex; gap:6px; flex-wrap:wrap;"><span class="jb b">Tester la connexion</span><span class="jb">Réinstaller le relais</span><span class="jb">Oublier l&rsquo;empreinte</span></span></div>
+          </div>
+        </div>
+        <div style="margin-top:14px; border-top:1px solid var(--j-line); padding-top:12px;">
+          <div style="font-size:12.5px; color:var(--j-txt-2); margin-bottom:10px;">&#9662;&nbsp; Réglages avancés</div>
+          <div class="fcols">
+            <div>
+              <div class="fg"><label>Port SSH</label><span class="inp mono" style="max-width:90px;">22</span></div>
+              <div class="fg"><label>Utilisateur</label><span class="inp mono" style="max-width:120px;">root</span></div>
+              <div class="fg"><label>Clé privée</label><span class="inp ph mono">/var/www/.ssh/id_recalbox</span></div>
+              <div class="fg"><label>Dossier des ROMs</label><span class="inp mono">/recalbox/share/roms</span></div>
+            </div>
+            <div>
+              <div class="fg"><label>Réveil réseau</label><span class="inp mono">00:11:22:33:44:55</span></div>
+              <div class="fg"><label>Écran piloté</label><span class="chk"><i class="box"></i>Luminosité et extinction</span></div>
+              <div class="fg"><label>Commande SSH</label><span class="chk"><i class="box"></i>Créer la commande libre</span>
+                <span class="hint">Exécute sur la console le texte qu&rsquo;on lui passe&nbsp;: à n&rsquo;activer que si vous en avez besoin.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">4 &middot; la ludothèque</span>
+    <h2>Les jeux de la console, lus chez elle</h2>
+    <p>Le plugin lit les <span class="mono">gamelist.xml</span> de la console. Un clic lance le jeu ; le signet en fait une commande, utilisable dans un scénario ou posée sur un dashboard.</p>
+  </div>
+  <div class="shot">
+    <span class="shot-cap">Recalbox &rsaquo; Recalbox salon &rsaquo; Jeux</span>
+    <div class="jd">
+      <div class="jd-bar"><span class="bc">Recalbox &rsaquo; <b>Recalbox salon</b></span><span class="sp"><span class="jb g">Sauvegarder</span></span></div>
+      <div class="jd-body">
+        <div class="tabs"><span class="tab">Équipement</span><span class="tab on">Jeux</span><span class="tab">Commandes</span></div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+          <span class="inp sel" style="max-width:190px;">Super Nintendo &mdash; 214</span>
+          <span class="inp ph" style="max-width:150px;">Rechercher</span>
+          <span class="chk"><i class="box"></i>Favoris</span>
+          <span class="jb" style="margin-left:auto;">Relire les listes</span>
+        </div>
+        <div class="grille-jeux">
+          <div><div class="jaq smw" style="height:96px;">mario world</div><div class="nm">Super Mario World <span class="pill ok" style="margin-left:4px;">en cours</span></div></div>
+          <div><div class="jaq zel" style="height:96px;">zelda</div><div class="nm">A Link to the Past</div></div>
+          <div><div class="jaq met" style="height:96px;">metroid</div><div class="nm">Super Metroid</div></div>
+          <div><div class="jaq kart" style="height:96px;">mario kart</div><div class="nm">Super Mario Kart</div></div>
+          <div><div class="jaq vide" style="height:96px;">pas de jaquette</div><div class="nm">Contra III</div></div>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:10px; align-items:center; font-size:11.5px; color:var(--j-txt-3);">
+          <span>Clic&nbsp;: lancer sur la console</span><span>&middot;</span><span>Clic droit&nbsp;: créer un raccourci</span>
+          <span style="margin-left:auto;">5 jeux sur 214</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">5 &middot; les commandes</span>
+    <h2>Ce que la console expose à Jeedom</h2>
+    <p>Une trentaine de commandes, créées à la sauvegarde. Les informations remontent seules&nbsp;; les actions partent en SSH. Les groupes cochés dans les réglages avancés décident de ce qui est créé.</p>
+  </div>
+  <div class="shot">
+    <span class="shot-cap">Recalbox &rsaquo; Recalbox salon &rsaquo; Commandes</span>
+    <div class="jd">
+      <div class="jd-bar"><span class="bc">Recalbox &rsaquo; <b>Recalbox salon</b></span><span class="sp"><span class="jb g">Sauvegarder</span></span></div>
+      <div class="jd-body">
+        <div class="tabs"><span class="tab">Équipement</span><span class="tab">Jeux</span><span class="tab on">Commandes</span></div>
+        <div class="tw">
+          <table style="width:100%; border-collapse:collapse; font-size:12px; color:var(--j-txt);">
+            <tr style="color:var(--j-txt-3); text-align:left;">
+              <th style="padding:6px 8px; font-weight:500;">Nom</th><th style="padding:6px 8px; font-weight:500;">Type</th>
+              <th style="padding:6px 8px; font-weight:500;">Valeur</th><th style="padding:6px 8px; font-weight:500;">Options</th>
+            </tr>
+            <tr style="border-top:1px solid var(--j-line);">
+              <td style="padding:7px 8px;">Jeu <span class="mono" style="color:var(--j-txt-3); font-size:10.5px;">jeu</span></td>
+              <td style="padding:7px 8px; color:var(--j-txt-2);">info &middot; texte</td>
+              <td style="padding:7px 8px; color:var(--j-cyan);">Super Mario World</td>
+              <td style="padding:7px 8px;"><span class="chk"><i class="box on">&check;</i>Afficher</span></td>
+            </tr>
+            <tr style="border-top:1px solid var(--j-line);">
+              <td style="padding:7px 8px;">Jaquette <span class="mono" style="color:var(--j-txt-3); font-size:10.5px;">image</span></td>
+              <td style="padding:7px 8px; color:var(--j-txt-2);">info &middot; texte</td>
+              <td style="padding:7px 8px; color:var(--j-cyan);">&hellip;/media/smw.png</td>
+              <td style="padding:7px 8px; color:var(--j-txt-3);">widget maison</td>
+            </tr>
+            <tr style="border-top:1px solid var(--j-line);">
+              <td style="padding:7px 8px;">Température <span class="mono" style="color:var(--j-txt-3); font-size:10.5px;">temperature</span></td>
+              <td style="padding:7px 8px; color:var(--j-txt-2);">info &middot; nombre</td>
+              <td style="padding:7px 8px; color:var(--j-cyan);">52 &deg;C</td>
+              <td style="padding:7px 8px;"><span class="chk"><i class="box on">&check;</i>Historiser</span></td>
+            </tr>
+            <tr style="border-top:1px solid var(--j-line);">
+              <td style="padding:7px 8px;">Régler le volume <span class="mono" style="color:var(--j-txt-3); font-size:10.5px;">volume_regler</span></td>
+              <td style="padding:7px 8px; color:var(--j-txt-2);">action &middot; curseur</td>
+              <td style="padding:7px 8px; color:var(--j-txt-3);">0 &ndash; 100</td>
+              <td style="padding:7px 8px; color:var(--j-txt-3);">lié à Volume</td>
+            </tr>
+            <tr style="border-top:1px solid var(--j-line);">
+              <td style="padding:7px 8px;">Lancer un jeu <span class="mono" style="color:var(--j-txt-3); font-size:10.5px;">lancer_jeu</span></td>
+              <td style="padding:7px 8px; color:var(--j-txt-2);">action &middot; message</td>
+              <td style="padding:7px 8px; color:var(--j-txt-3);">titre&nbsp;= système</td>
+              <td style="padding:7px 8px; color:var(--j-txt-3);">scénarios</td>
+            </tr>
+            <tr style="border-top:1px solid var(--j-line);">
+              <td style="padding:7px 8px;">Éteindre <span class="mono" style="color:var(--j-txt-3); font-size:10.5px;">arreter</span></td>
+              <td style="padding:7px 8px; color:var(--j-txt-2);">action</td>
+              <td style="padding:7px 8px; color:var(--j-txt-3);">&mdash;</td>
+              <td style="padding:7px 8px; color:var(--j-orange);">confirmation</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">6 &middot; l&rsquo;usage</span>
+    <h2>La tuile, poste de pilotage</h2>
+    <p>C&rsquo;est là que tout se joue au quotidien&nbsp;: ce qui tourne, de quoi l&rsquo;arrêter, le volume, et les jeux qu&rsquo;on relance d&rsquo;un clic. Les mesures restent en pied de tuile, discrètes.</p>
+  </div>
+  <div class="shot">
+    <span class="shot-cap">Accueil &rsaquo; Dashboard &rsaquo; Salon</span>
+    <div class="jd">
+      <div class="jd-bar"><span class="bc">Dashboard &rsaquo; <b>Salon</b></span><span class="sp"><span class="jb">Mode édition</span></span></div>
+      <div class="jd-body">
+        <div class="deux">
+          <div class="tuile">
+            <div class="tuile-h">Recalbox salon <span class="pill ok" style="margin-left:auto;">jeu en cours</span></div>
+            <div class="tuile-b" style="display:flex; gap:12px;">
+              <div class="jaq smw" style="width:74px; height:100px; flex:0 0 auto;">mario world</div>
+              <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+                <div style="font-size:14.5px; font-weight:600; color:var(--j-txt);">Super Mario World</div>
+                <div style="font-size:11.5px; color:var(--j-txt-3); margin-top:2px;">Super Nintendo &middot; depuis 24 min</div>
+                <div style="display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;">
+                  <span class="jb">Quitter</span><span class="jb">Redémarrer</span><span class="jb r">Éteindre</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; margin-top:auto; padding-top:12px;">
+                  <span style="font-size:11px; color:var(--j-txt-3);">Volume</span>
+                  <span class="jauge" style="flex:1;"><i style="width:75%;"></i></span>
+                  <span class="mono" style="font-size:11px; color:var(--j-txt-2);">75&nbsp;%</span>
+                </div>
+              </div>
+            </div>
+            <div class="tuile-b" style="padding-top:0; display:flex; gap:7px;">
+              <div style="flex:1;"><div class="jaq zel" style="height:40px;"></div><div class="nm" style="font-size:10px; color:var(--j-txt-3); text-align:center;">zelda</div></div>
+              <div style="flex:1;"><div class="jaq met" style="height:40px;"></div><div class="nm" style="font-size:10px; color:var(--j-txt-3); text-align:center;">metroid</div></div>
+              <div style="flex:1;"><div class="jaq kart" style="height:40px;"></div><div class="nm" style="font-size:10px; color:var(--j-txt-3); text-align:center;">kart</div></div>
+              <div style="flex:1;"><div class="jaq son" style="height:40px;"></div><div class="nm" style="font-size:10px; color:var(--j-txt-3); text-align:center;">sonic</div></div>
+            </div>
+            <div class="mesures"><span>52 &deg;C</span><span>CPU 38 %</span><span>19 Go libres</span><span style="margin-left:auto;">relais actif</span></div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="tuile">
+              <div class="tuile-h" style="color:var(--j-txt-2);">Recalbox chambre <span class="pill off" style="margin-left:auto;">éteinte</span></div>
+              <div class="tuile-b" style="display:flex; flex-direction:column; align-items:center; gap:8px; padding:18px 11px;">
+                <span style="font-size:11.5px; color:var(--j-txt-3);">éteinte depuis 3 h</span>
+                <span class="jb b" style="width:100%; text-align:center;">Allumer</span>
+              </div>
+            </div>
+            <div class="tuile">
+              <div class="tuile-h">Borne arcade <span class="pill info" style="margin-left:auto;">menus</span></div>
+              <div class="tuile-b" style="display:flex; flex-direction:column; gap:8px;">
+                <div class="jaq sf2" style="height:52px;">street fighter II</div>
+                <div style="display:flex; gap:6px;"><span class="jb" style="flex:1; text-align:center;">Quitter</span><span class="jb r" style="flex:1; text-align:center;">Éteindre</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head">
+    <span class="eyebrow">Sous le capot</span>
+    <h2>Ce que le plugin prend au sérieux</h2>
+    <p>Trois décisions qui ne se voient pas à l&rsquo;écran, mais qui décident de ce qu&rsquo;un voisin curieux peut faire de votre installation.</p>
+  </div>
+  <div class="secu">
+    <div class="c">
+      <span class="mk">jeton dédié</span>
+      <h4>La clé d&rsquo;API ne quitte pas Jeedom</h4>
+      <p>Le relais posé sur la console vit dans <span class="mono">/recalbox/share</span>, que Recalbox partage en Samba sans mot de passe. Il ne porte donc pas la clé d&rsquo;API du plugin, mais un jeton propre à cette console, qui n&rsquo;autorise qu&rsquo;une chose&nbsp;: annoncer ses événements.</p>
+    </div>
+    <div class="c">
+      <span class="mk">empreinte ssh</span>
+      <h4>On retient qui répond</h4>
+      <p>L&rsquo;empreinte de la console est mémorisée à la première connexion. Si elle change, le plugin s&rsquo;arrête et le dit&nbsp;: soit la console a été réinstallée — un bouton pour l&rsquo;oublier —, soit quelqu&rsquo;un répond à sa place.</p>
+    </div>
+    <div class="c">
+      <span class="mk">shell libre</span>
+      <h4>La commande SSH est une option</h4>
+      <p>Elle exécute sur la console le texte qu&rsquo;on lui passe&nbsp;: précieuse pour rattraper une version récalcitrante, mais ouverte à qui peut agir sur l&rsquo;équipement. Elle n&rsquo;est créée que si on la demande.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>Plugin Recalbox &middot; maquettes d&rsquo;interface</span>
+  <span>Jeedom 4.6 &middot; thème sombre</span>
+  <span>Simulations, pas des captures</span>
+</footer>
+
+</div>
+
+</html>

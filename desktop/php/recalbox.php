@@ -239,6 +239,14 @@ sendVarToJS('recalbox_aucune', count($eqLogics) === 0 ? 1 : 0);
                 </div>
               </div>
               <div class="form-group">
+                <label class="col-sm-4 control-label">{{Commande SSH libre}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Ajoute une commande qui exécute sur la console le texte qu'on lui passe. Pratique pour un cas particulier, mais toute personne autorisée à agir sur cet équipement pourra faire exécuter n'importe quoi sur la console.}}"></i></sup>
+                </label>
+                <div class="col-sm-8" style="padding-top:7px;">
+                  <input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="sshlibre"/>
+                </div>
+              </div>
+              <div class="form-group">
                 <label class="col-sm-4 control-label">{{Écran piloté}}
                   <sup><i class="fas fa-question-circle tooltips" title="{{Pour une borne ou un boîtier dont l'écran est piloté par le système (rétroéclairage DSI, GPi Case…). Ajoute les commandes de luminosité et d'extinction de l'écran. Sans objet sur une machine branchée en HDMI.}}"></i></sup>
                 </label>
@@ -250,6 +258,7 @@ sendVarToJS('recalbox_aucune', count($eqLogics) === 0 ? 1 : 0);
                 <label class="col-sm-4 control-label"></label>
                 <div class="col-sm-8">
                   <a class="btn btn-default btn-sm" id="bt_testerConnexion"><i class="fas fa-plug"></i> {{Tester la connexion}}</a>
+                  <a class="btn btn-default btn-sm" id="bt_oublier"><i class="fas fa-key"></i> {{Oublier l'empreinte}}</a>
                   <pre id="resultatTest" style="display:none;margin-top:8px;"></pre>
                 </div>
               </div>

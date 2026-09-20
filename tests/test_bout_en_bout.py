@@ -71,7 +71,8 @@ else:
 
 assert ordre({'action': 'consoles', 'liste': [{'id': 3, 'name': 'Salon',
     'hote': '127.0.0.1', 'port': 12222, 'utilisateur': 'root',
-    'motdepasse': 'recalboxroot', 'intervalle': 5, 'relais': 1}]})['ok']
+    'motdepasse': 'recalboxroot', 'intervalle': 5, 'relais': 1,
+    'jeton': 'jeton-de-test-0123456789abcdef'}]})['ok']
 
 assert fini(lambda: valeurs().get(3, {}).get('version')), 'aucun relevé reçu : %s' % recus
 v = valeurs()[3]
@@ -115,9 +116,11 @@ print('jaquette + garde-fou   : ok')
 # le relais : déposé, exécutable, avec l'adresse vue des consoles
 depose = subprocess.run(['docker', 'exec', 'faux-recalbox', 'sh', '-c',
     'ls -l "/recalbox/share/userscripts/jeedom-recalbox(permanent).sh" && '
-    'grep -E "^(URL|EQID)=" "/recalbox/share/userscripts/jeedom-recalbox(permanent).sh"'],
+    'grep -E "^(URL|EQID|TOKEN)=" "/recalbox/share/userscripts/jeedom-recalbox(permanent).sh"'],
     capture_output=True, text=True).stdout
 assert 'rwxr-xr-x' in depose and "EQID='3'" in depose and '172.17.0.1' in depose, depose
+assert 'apikey' not in depose.lower(), "la clé d'API ne doit pas figurer sur la console"
+assert "TOKEN='jeton-de-test-0123456789abcdef'" in depose, depose
 print('relais déposé          : ok')
 
 # le relais, lancé par le démon, annonce l'état de la console à Jeedom
@@ -125,7 +128,8 @@ def annonce():
     return [p for p in recus if p.get('event') == 'relais']
 assert fini(annonce, 20), 'le relais n\'a pas appelé Jeedom : %s' % recus[-3:]
 a = annonce()[0]
-assert a['apikey'] == CLE and a['eqId'] == 3, a
+assert a['token'] == 'jeton-de-test-0123456789abcdef' and a['eqId'] == 3, a
+assert 'apikey' not in a, "le relais ne connaît pas la clé d'API" 
 assert b'State=playing' in base64.b64decode(a['state']), a
 print('relais : appel à Jeedom: ok (état transmis)')
 
@@ -184,6 +188,12 @@ reste = subprocess.run(['docker', 'exec', 'faux-recalbox', 'sh', '-c',
     'ls /recalbox/share/userscripts/ | wc -l'], capture_output=True, text=True).stdout.strip()
 assert reste == '0', 'le relais aurait dû être retiré (%s)' % reste
 print('relais retiré          : ok')
+
+empreintes = os.path.join(SP, 'known_hosts')
+assert os.path.exists(empreintes) and os.path.getsize(empreintes) > 0, 'empreinte SSH non retenue'
+r = ordre({'action': 'executer', 'eqId': 3, 'ordre': 'oublier_cle'})
+assert r['ok'] and 'oublié' in r['resultat'], r
+print('empreinte ssh retenue  : ok (puis oubliée)')
 
 proc.send_signal(signal.SIGTERM); proc.wait(timeout=15)
 print('\nTous les contrôles passent.')

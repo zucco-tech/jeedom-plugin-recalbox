@@ -11,18 +11,27 @@
 require_once __DIR__ . '/../../../../core/php/core.inc.php';
 
 $corps = json_decode(file_get_contents('php://input'), true);
-if (!is_array($corps) || !jeedom::apiAccess((string) ($corps['apikey'] ?? ''), 'recalbox')) {
-    http_response_code(401);
-    echo 'non autorisé';
+if (!is_array($corps)) {
+    http_response_code(400);
+    echo 'requête illisible';
     die();
 }
 
-/* Un événement du frontend, envoyé par une console. */
+/* Un événement du frontend, envoyé par une console.
+ *
+ * Celle-ci ne porte pas la clé d'API du plugin — son relais est posé dans un
+ * dossier que Recalbox partage sur le réseau — mais un jeton propre à elle,
+ * qui n'autorise que cet appel-ci. */
 if (isset($corps['event'])) {
     $eqLogic = eqLogic::byId((int) ($corps['eqId'] ?? 0));
     if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'recalbox') {
         http_response_code(404);
         echo 'équipement inconnu';
+        die();
+    }
+    if (!hash_equals($eqLogic->jeton(), (string) ($corps['token'] ?? ''))) {
+        http_response_code(401);
+        echo 'non autorisé';
         die();
     }
     try {
@@ -41,7 +50,13 @@ if (isset($corps['event'])) {
     die();
 }
 
-/* Les valeurs du démon. */
+/* Les valeurs du démon, qui tourne sur ce serveur et porte la clé d'API. */
+if (!jeedom::apiAccess((string) ($corps['apikey'] ?? ''), 'recalbox')) {
+    http_response_code(401);
+    echo 'non autorisé';
+    die();
+}
+
 foreach ($corps['events'] ?? array() as $evenement) {
     $eqLogic = eqLogic::byId((int) ($evenement['eqId'] ?? 0));
     if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'recalbox') {

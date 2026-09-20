@@ -122,6 +122,21 @@ if [ -n "$BL" ]; then
   echo "luminosite=$(cat /sys/class/backlight/$BL/brightness 2>/dev/null)"
   echo "luminosite_max=$(cat /sys/class/backlight/$BL/max_brightness 2>/dev/null)"
 fi
+# Le matériel : la carte de la borne se reconnaît à ce qu'elle expose.
+CARTE=""
+LEDS=$(ls /sys/class/leds 2>/dev/null | grep -c '^aio_')
+[ "$LEDS" -gt 0 ] && CARTE="All-in-One"
+[ -z "$CARTE" ] && ls /proc/device-tree 2>/dev/null | grep -qi rgbdual && CARTE="RGB Dual"
+[ -z "$CARTE" ] && ls /proc/device-tree 2>/dev/null | grep -qi jamma && CARTE="JAMMA"
+[ -z "$CARTE" ] && ls /dev/ 2>/dev/null | grep -qi jvs && CARTE="JVS"
+echo "carte=$CARTE"
+echo "leds=$LEDS"
+echo "manettes=$(ls /dev/input/js* 2>/dev/null | wc -l)"
+echo "modele=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
+# Le niveau de patron tient dans la saveur de la clé ; la clé elle-même n'a
+# rien à faire dans Jeedom.
+echo "patron=$(grep -oE 'PATRON-FLAVOR-[A-Z0-9-]+' @CONF@ 2>/dev/null | head -1 | sed 's/PATRON-FLAVOR-//')"
+echo "musique_volume=$(grep -E '^[ ]*audio\.music\.volume[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
 echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 '''.replace('@CONF@', CONF_RECALBOX)
 
@@ -525,9 +540,24 @@ class Console:
         valeurs['chemin_rom'] = etat_es.get('GamePath', '')
         valeurs['image'] = etat_es.get('ImagePath', '') or etat_es.get('ThumbnailPath', '')
 
-        for cle, logical in (('version', 'version'), ('hostname', 'hostname'), ('ip', 'ip')):
+        for cle, logical in (('version', 'version'), ('hostname', 'hostname'), ('ip', 'ip'),
+                             ('carte', 'carte'), ('modele', 'modele')):
             if brut.get(cle):
                 valeurs[logical] = brut[cle]
+
+        # Une borne sans carte ni manette répondrait 0 : la valeur compte.
+        for cle in ('leds', 'manettes'):
+            nombre_lu = nombre(brut.get(cle))
+            if nombre_lu is not None:
+                valeurs[cle] = int(nombre_lu)
+
+        if brut.get('patron') is not None:
+            saveur = brut['patron'].strip()
+            valeurs['patron'] = saveur.replace('-', ' ').title() if saveur else ''
+
+        volume_musique = nombre(brut.get('musique_volume'))
+        if volume_musique is not None:
+            valeurs['musique_volume'] = int(volume_musique)
 
         uptime = nombre(brut.get('uptime'))
         if uptime is not None:

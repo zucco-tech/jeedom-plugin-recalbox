@@ -78,6 +78,7 @@ ce qui s'affiche :
 | Jeu en cours | Jeu, système, émulateur, jaquette, quitter, lancer un jeu | coché |
 | Mesures système | Température, CPU, mémoire, disque, version, adresse | coché |
 | Contrôle | Éteindre, redémarrer, relancer le frontend, volume | coché |
+| Matériel de la borne | Carte, LEDs, manettes, machine, niveau de patron | coché |
 | Kodi | Lancer Kodi | décoché |
 | Écran piloté | Luminosité, allumer et éteindre l'écran | décoché |
 | Commande SSH | Exécute sur la console le texte qu'on lui passe | décoché |
@@ -102,7 +103,10 @@ les fait réapparaître telles quelles.
 | Température, Charge CPU, Mémoire utilisée | L'état de la machine |
 | Espace libre, Disque utilisé | Sur le partage `/recalbox/share` |
 | Temps de fonctionnement, Version Recalbox, Nom réseau, Adresse IP | |
-| Volume, Musique du menu | Tels que Recalbox les a enregistrés |
+| Volume, Musique du menu, Volume de la musique | Tels que Recalbox les a enregistrés |
+| Carte | La carte de la borne, reconnue à ce qu'elle expose : All-in-One, RGB Dual, JAMMA, JVS |
+| LEDs pilotables, Manettes branchées, Machine | Ce que la borne a sous le capot |
+| Patron | La saveur de la clé de soutien, sans la clé elle-même |
 | Luminosité | Groupe « écran piloté » |
 
 ## Actions

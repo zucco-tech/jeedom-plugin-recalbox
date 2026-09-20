@@ -76,6 +76,7 @@ A device can create about thirty commands. Groups decide what is shown:
 | Current game | Game, system, emulator, box art, quit, launch a game | ticked |
 | System measurements | Temperature, CPU, memory, disk, version, address | ticked |
 | Control | Shut down, reboot, restart the frontend, volume | ticked |
+| Cabinet hardware | Board, LEDs, gamepads, machine, patron flavour | ticked |
 | Kodi | Launch Kodi | unticked |
 | Driven screen | Brightness, turn the screen on and off | unticked |
 | SSH command | Runs on the console whatever it is given | unticked |
@@ -100,7 +101,10 @@ view unchanged.
 | Temperature, CPU load, Memory used | The state of the machine |
 | Free space, Disk used | On the `/recalbox/share` share |
 | Uptime, Recalbox version, Network name, IP address | |
-| Volume, Menu music | As Recalbox recorded them |
+| Volume, Menu music, Music volume | As Recalbox recorded them |
+| Board | The cabinet's board, recognised by what it exposes: All-in-One, RGB Dual, JAMMA, JVS |
+| Driveable LEDs, Gamepads plugged, Machine | What the cabinet holds |
+| Patron | The flavour of the support key, without the key itself |
 | Brightness | « Driven screen » group |
 
 ## Actions

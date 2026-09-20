@@ -135,7 +135,8 @@
         "« Écran piloté » ne sert que sur une borne dont le système gère le rétroéclairage. « Commande SSH » exécute sur la console ce qu'on lui passe.": "« Driven screen » only applies to a cabinet whose system handles the backlight. « SSH command » runs on the console whatever it is given.",
         "Écran piloté": "Driven screen",
         "Équipement": "Device",
-        "Événements en temps réel": "Real-time events"
+        "Événements en temps réel": "Real-time events",
+        "Matériel de la borne": "Cabinet hardware"
     },
     "plugins/recalbox/plugin_info/configuration.php": {
         "Adresse de Jeedom vue des consoles": "Jeedom address as the consoles see it",

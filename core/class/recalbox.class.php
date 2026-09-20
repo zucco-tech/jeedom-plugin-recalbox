@@ -37,6 +37,7 @@ class recalbox extends eqLogic
         'jeu'      => array('Jeu en cours', 1),
         'mesures'  => array('Mesures système', 1),
         'controle' => array('Contrôle', 1),
+        'materiel' => array('Matériel de la borne', 1),
         'kodi'     => array('Kodi', 0),
         'ecran'    => array('Écran piloté', 0),
         'ssh'      => array('Commande SSH', 0),
@@ -70,6 +71,12 @@ class recalbox extends eqLogic
         'volume'            => array('Volume', 'numeric', '%', 0, 'controle'),
         'musique'           => array('Musique du menu', 'binary', '', 0, 'controle'),
         'luminosite'        => array('Luminosité', 'numeric', '%', 0, 'ecran'),
+        'musique_volume'    => array('Volume de la musique', 'numeric', '%', 0, 'controle'),
+        'carte'             => array('Carte', 'string', '', 0, 'materiel'),
+        'leds'              => array('LEDs pilotables', 'numeric', '', 0, 'materiel'),
+        'manettes'          => array('Manettes branchées', 'numeric', '', 0, 'materiel'),
+        'modele'            => array('Machine', 'string', '', 0, 'materiel'),
+        'patron'            => array('Patron', 'string', '', 0, 'materiel'),
     );
 
     /* Les commandes action.
@@ -471,24 +478,15 @@ class recalbox extends eqLogic
      */
     public static function decouvrir($_avecBalayage = true)
     {
-        $candidats = self::mdns();
-
-        /* Le nom par défaut d'une Recalbox, au cas où le mDNS soit filtré mais
-           que le résolveur du système, lui, sache répondre. Une résolution qui
-           échoue coûte quelques secondes : on ne s'y risque que bredouille. */
-        if (empty($candidats)) {
-            foreach (array('recalbox.local', 'recalbox') as $nom) {
-                $ip = @gethostbyname($nom);
-                if ($ip !== $nom && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-                    $candidats[$ip] = $candidats[$ip] ?? rtrim($nom, '.');
-                }
-            }
+        /* Le balayage d'abord : c'est lui qui trouve, et il ne coûte que
+           quelques secondes. Le mDNS ne sert que la console dont
+           l'utilisateur a déclaré un service, et une résolution de nom qui
+           échoue bloque cinq secondes pour rien. */
+        $trouves = $_avecBalayage ? self::scanReseau(self::sousReseauLocal()) : array();
+        if (!empty($trouves)) {
+            return $trouves;
         }
-        $trouves = self::confirmer($candidats);
-        if (empty($trouves) && $_avecBalayage) {
-            $trouves = self::scanReseau(self::sousReseauLocal());
-        }
-        return $trouves;
+        return self::confirmer(self::mdns());
     }
 
     /**
@@ -622,58 +620,98 @@ class recalbox extends eqLogic
     }
 
     /**
-     * Le nom qu'une machine diffuse sur le réseau, demandé en NetBIOS.
+     * Les noms que des machines diffusent sur le réseau, demandés en NetBIOS.
      *
-     * Recalbox partage ses jeux en Samba : son nom de station est donc
-     * annoncé sur le réseau local, et se demande sans mot de passe. C'est ce
-     * nom-là — BORNEARCADE, RECALBOX… — qu'un utilisateur reconnaît, bien
-     * plus que le titre de la page de son gestionnaire web.
+     * Recalbox partage ses jeux en Samba : son nom de station est annoncé sur
+     * le réseau local, et se demande sans mot de passe. C'est ce nom-là —
+     * BORNEARCADE, RECALBOX… — qu'un utilisateur reconnaît, bien plus que le
+     * titre de la page de son gestionnaire web.
      *
-     * Renvoie une chaîne vide si la machine ne répond pas.
+     * Les questions partent toutes ensemble et on écoute une seule fois :
+     * interroger trente machines coûte le même temps qu'une seule.
+     *
+     * Renvoie ip => nom, sans les machines restées muettes.
      */
-    private static function nomNetbios($_ip, $_attente = 0.6)
+    private static function nomsDiffuses($_ips, $_attente = 0.8)
     {
-        /* Une requête « état de nœud » : le nom demandé est le joker « * »,
-           encodé à la mode NetBIOS — chaque octet coupé en deux moitiés,
-           décalées de la lettre A. */
+        if (empty($_ips)) {
+            return array();
+        }
+        $socket = @stream_socket_server('udp://0.0.0.0:0', $errno, $errstr, STREAM_SERVER_BIND);
+        if (!$socket) {
+            return array();
+        }
+        stream_set_blocking($socket, false);
+        $requete = self::requeteNetbios();
+        foreach ($_ips as $ip) {
+            @stream_socket_sendto($socket, $requete, 0, $ip . ':137');
+        }
+
+        $noms = array();
+        $fin = microtime(true) + $_attente;
+        while (microtime(true) < $fin && count($noms) < count($_ips)) {
+            $reste = $fin - microtime(true);
+            $lire = array($socket);
+            $ecrire = null;
+            $erreur = null;
+            $sec = (int) $reste;
+            if (@stream_select($lire, $ecrire, $erreur, $sec, (int) (($reste - $sec) * 1e6)) < 1) {
+                continue;
+            }
+            $pair = '';
+            $reponse = (string) @stream_socket_recvfrom($socket, 2048, 0, $pair);
+            $ip = explode(':', $pair)[0];
+            $nom = self::lireNomNetbios($reponse);
+            if ($nom !== '' && $ip !== '') {
+                $noms[$ip] = $nom;
+            }
+        }
+        fclose($socket);
+        return $noms;
+    }
+
+    /* Le nom diffusé par une machine, quand on n'en interroge qu'une. */
+    private static function nomNetbios($_ip)
+    {
+        $noms = self::nomsDiffuses(array($_ip));
+        return $noms[$_ip] ?? '';
+    }
+
+    /**
+     * Une requête « état de nœud » : le nom demandé est le joker « * »,
+     * encodé à la mode NetBIOS — chaque octet coupé en deux moitiés,
+     * décalées de la lettre A.
+     */
+    private static function requeteNetbios()
+    {
         $joker = '*' . str_repeat("\0", 15);
         $encode = '';
         for ($i = 0; $i < 16; $i++) {
             $octet = ord($joker[$i]);
             $encode .= chr(65 + ($octet >> 4)) . chr(65 + ($octet & 0x0F));
         }
-        $requete = pack('nnnnnn', 0x4321, 0, 1, 0, 0, 0)
+        return pack('nnnnnn', 0x4321, 0, 1, 0, 0, 0)
             . chr(32) . $encode . "\0" . pack('nn', 0x21, 0x01);
+    }
 
-        $socket = @stream_socket_client('udp://' . $_ip . ':137', $errno, $errstr, 1,
-            STREAM_CLIENT_CONNECT);
-        if (!$socket) {
+    /**
+     * Le nom de station dans une réponse NetBIOS.
+     *
+     * En-tête (12) + nom encodé (34) + type, classe, ttl et longueur (10) :
+     * le compte des noms est le 57e octet, et les blocs suivent — 15 pour le
+     * nom, un pour son suffixe, deux pour les drapeaux.
+     */
+    private static function lireNomNetbios($_reponse)
+    {
+        if (strlen($_reponse) < 57) {
             return '';
         }
-        @fwrite($socket, $requete);
-        stream_set_blocking($socket, false);
-        $lire = array($socket);
-        $ecrire = null;
-        $erreur = null;
-        $sec = (int) $_attente;
-        $reponse = '';
-        if (@stream_select($lire, $ecrire, $erreur, $sec, (int) (($_attente - $sec) * 1e6)) > 0) {
-            $reponse = (string) @fread($socket, 2048);
-        }
-        fclose($socket);
-        if (strlen($reponse) < 57) {
-            return '';
-        }
-
-        /* En-tête (12) + nom encodé (34) + type, classe, ttl et longueur (10) :
-           le compte des noms est le 57e octet, et les blocs suivent — 15 pour
-           le nom, un pour son suffixe, deux pour les drapeaux. */
-        $nombre = ord($reponse[56]);
+        $nombre = ord($_reponse[56]);
         $position = 57;
-        for ($i = 0; $i < $nombre && $position + 18 <= strlen($reponse); $i++, $position += 18) {
-            $nom = rtrim(substr($reponse, $position, 15));
-            $suffixe = ord($reponse[$position + 15]);
-            $drapeaux = unpack('n', substr($reponse, $position + 16, 2))[1];
+        for ($i = 0; $i < $nombre && $position + 18 <= strlen($_reponse); $i++, $position += 18) {
+            $nom = rtrim(substr($_reponse, $position, 15));
+            $suffixe = ord($_reponse[$position + 15]);
+            $drapeaux = unpack('n', substr($_reponse, $position + 16, 2))[1];
             /* Suffixe 0x00 : le nom de la station. Le bit de poids fort des
                drapeaux marque les noms de groupe (le groupe de travail). */
             if ($suffixe === 0x00 && !($drapeaux & 0x8000) && $nom !== '') {
@@ -736,6 +774,9 @@ class recalbox extends eqLogic
         $connus = self::adressesConnues();
 
         $ouverts = self::portsOuverts($base, array(22, 80));
+        /* Les noms sont demandés d'un coup : une question par machine, et une
+           seule attente pour toutes les réponses. */
+        $noms = self::nomsDiffuses(array_keys($ouverts));
         $trouves = array();
         foreach ($ouverts as $ip => $ports) {
             if (!isset($ports[22])) {
@@ -743,13 +784,7 @@ class recalbox extends eqLogic
             }
             $nom = '';
             $certitude = isset($ports[80]) ? self::estRecalbox($ip, $nom) : false;
-            $hote = self::nomNetbios($ip);
-            if ($hote === '') {
-                $hote = @gethostbyaddr($ip);
-                if ($hote === $ip) {
-                    $hote = '';
-                }
-            }
+            $hote = $noms[$ip] ?? '';
             if (!$certitude && stripos($hote, 'recalbox') === false) {
                 continue;   // une machine avec SSH n'est pas une console
             }

@@ -75,6 +75,22 @@ filaire, `/sys/class/power_supply` y est vide et aucun appairage Bluetooth
 n'y figure. Le comportement à vide, lui, est éprouvé : la commande reste
 vide plutôt que d'afficher un zéro trompeur.
 
+### Le temps de jeu — fait
+
+Recalbox 11 ne tient plus `<playcount>` ni `<lastplayed>` dans ses gamelists
+— aucun des 164 systèmes n'en porte. Mais le frontend annonce le début et la
+fin de chaque partie : le plugin regarde l'heure. La durée part dans une
+commande historisée, et Jeedom en fait ses statistiques. Une partie de moins
+de trente secondes n'en est pas une.
+
+### La fiche du jeu, et le jeu joué — fait
+
+`Description du jeu` vient du gamelist du système, lu au début d'une partie
+— l'arrêt au jeu trouvé met six dixièmes de seconde sur un gamelist de dix
+méga-octets. `Jeu de la partie` ne bouge qu'au lancement d'une vraie partie,
+là où `Jeu` suit la sélection et change à chaque clip que le frontend fait
+défiler.
+
 ### La musique en cours — fait
 
 Le cache de la playlist nomme ses fichiers d'après le `md5` que la liste
@@ -114,6 +130,43 @@ ne passe par là, tout ordre reste du SSH.
 
 ---
 
+## Le manager web répond, lui aussi
+
+Découvert le 20 septembre 2026 en lisant les scripts qui pilotaient la borne
+avant le plugin : le **manager web de Recalbox**, sur le port 81, sert une
+route `/api/status` qui rend exactement le même JSON que le sujet MQTT
+`EventJson` — l'état du frontend, le jeu, ses médias, ses métadonnées.
+
+```
+$ curl -s http://192.168.1.50:81/api/status
+{"Action":"startgameclip","System":{"System":"Game Boy","SystemId":"gb",…},
+ "Game":{"Game":"Looney Tunes","BoxPath":"…","Developer":"Sunsoft",…}}
+```
+
+Huit millisecondes, sans SSH, sans MQTT. À ne pas confondre avec l'API que
+`system.api.enabled` commande : celle-ci vaut `0` sur la borne d'essai et la
+route répond quand même. C'est le manager (`system.manager.enabled=1`,
+version 2) qui la sert.
+
+`/api/systems` répond aussi — 182 Ko décrivant tous les systèmes *supportés*,
+avec leur nom complet, leur fabricant et leur date de sortie. Rien sur ce qui
+est réellement installé ni sur le nombre de jeux : le comptage continue de
+passer par les gamelists.
+
+### Ce que cela permettrait
+
+**Ne plus jamais rien déposer sur une console.** Aujourd'hui, quand le bus
+MQTT d'une console n'écoute qu'en local, le plugin y pose un relais. Avec
+cette route, il pourrait à la place interroger `/api/status` toutes les deux
+secondes : le relais disparaîtrait dans tous les cas, et non plus seulement
+sur les Recalbox récentes.
+
+L'ordre deviendrait : le bus quand il répond — c'est du push, rien ne le
+vaut —, sinon cette route, et le relais seulement si les deux se taisent.
+
+Reste à savoir depuis quelle version de Recalbox la route existe, ce qui ne
+se vérifie pas sur une seule borne.
+
 ## Pour plus tard
 
 ### Le clip vidéo du jeu
@@ -135,14 +188,6 @@ réseau n'irait nulle part.
 
 `/recalbox/share/screenshots/` : la dernière capture, affichée dans la
 tuile ou envoyée par notification, fait une belle preuve de score.
-
-### Le temps de jeu
-
-Recalbox 11 ne tient plus `<playcount>` ni `<lastplayed>` dans ses
-gamelists — aucun des 164 systèmes n'en porte. Reconstituer les
-statistiques demanderait de chronométrer les événements de lancement et de
-sortie côté plugin, ce qui est faisable mais n'est plus de la lecture :
-c'est un historique à tenir. À peser.
 
 ### Les autres réglages pilotables
 
@@ -177,6 +222,28 @@ batterie est fait ; reste la liste des manettes appairées, que
 d'essai, donc rien à éprouver pour l'instant.
 
 ---
+
+## Ce que faisaient les scripts d'avant le plugin
+
+Trois scripts pilotaient la borne depuis Jeedom avant que ce plugin existe.
+Les relire a servi : c'est de là que viennent les challenges, la description
+du jeu et la distinction entre le jeu survolé et le jeu joué. Le reste est
+désormais couvert, et deux d'entre eux n'ont plus lieu d'être.
+
+| Script | Ce qu'il faisait | Aujourd'hui |
+| --- | --- | --- |
+| `recalbox-challenge.php` | les challenges, lus dans `share/system/challenges` | repris, neuf commandes et le podium sur la tuile |
+| `recalbox.php` | l'état, le jeu, sa fiche, les mesures | repris en entier, y compris la description et le jeu de la partie |
+| `recalbox-sysinfo.sh` | un `mosquitto_sub` par relevé sur `WebAPI/SystemInfo` | le plugin tient une connexion au bus, sans fichier intermédiaire |
+| `recalbox-suivi.php` | un appel à `/api/status` toutes les deux secondes, une minute durant, relancé par cron | inutile : les événements arrivent en push |
+
+Ce dernier mérite une note. Son en-tête pose que « la borne ne prévient
+personne quand on lance un jeu : ni MQTT (elle n'y publie que sa
+température), ni son API (aucun canal d'événements) ». **Ce n'est plus
+vrai** : le frontend publie chaque événement sur
+`Recalbox/EmulationStation/Event` et, en détail, sur `EventJson`. C'est ce
+que le plugin écoute. Interroger la borne toutes les deux secondes n'a donc
+plus d'objet — et la borne s'en trouve moins sollicitée.
 
 ## Ce qu'on ne fera pas
 

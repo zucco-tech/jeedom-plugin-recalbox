@@ -6,4 +6,3 @@ __pycache__/
 tests/known_hosts
 tests/*.pid
 .apercu/
-.claude/

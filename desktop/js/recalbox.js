@@ -105,8 +105,13 @@ $('#bt_testerConnexion').on('click', function () {
       lignes.push('{{Connexion SSH}} : {{établie}} (' + (r.ms || '?') + ' ms)');
       lignes.push('{{Recalbox}} : ' + (r.recalbox == '1' ? (r.version || '{{version inconnue}}') : '{{non reconnue — le plugin fonctionnera peut-être quand même}}'));
       if (r.hostname) { lignes.push('{{Nom réseau}} : ' + r.hostname); }
-      lignes.push('{{Bus d\'événements (mosquitto)}} : ' + (r.mosquitto == '1' ? '{{présent}}' : '{{absent — pas de temps réel}}'));
-      lignes.push('{{Appel vers Jeedom}} : ' + (r.poste && r.poste != 'aucun' ? r.poste : '{{ni curl ni wget — pas de temps réel}}'));
+      if (r.bus == '1') {
+        lignes.push('{{Événements}} : {{Jeedom écoute le bus de la console directement — rien à installer là-bas}}');
+      } else {
+        lignes.push('{{Événements}} : {{le bus ne répond pas depuis Jeedom — un relais sera posé sur la console}}');
+        lignes.push('{{Bus d\'événements (mosquitto)}} : ' + (r.mosquitto == '1' ? '{{présent}}' : '{{absent — pas de temps réel}}'));
+        lignes.push('{{Appel vers Jeedom}} : ' + (r.poste && r.poste != 'aucun' ? r.poste : '{{ni curl ni wget — pas de temps réel}}'));
+      }
       lignes.push('{{Arrêt propre (swissknife)}} : ' + (r.swissknife == '1' ? '{{disponible}}' : '{{absent — repli sur shutdown}}'));
       $('#resultatTest').text(lignes.join('\n'));
     }

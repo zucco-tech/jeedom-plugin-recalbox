@@ -62,8 +62,10 @@ Quatre réglages suffisent :
 | Événements en temps réel | Écoute le bus d'événements de la console |
 
 **Tester la connexion** dit ce que le plugin trouve au bout : version de
-Recalbox, présence du bus d'événements, de quoi rappeler Jeedom, et de l'outil
-d'arrêt propre.
+Recalbox, et par quel chemin les événements arriveront — directement depuis le
+bus de la console, ou par un relais posé là-bas, auquel cas il vérifie aussi
+que mosquitto et de quoi rappeler Jeedom sont présents. Il dit enfin si
+l'outil d'arrêt propre est disponible.
 
 Les **réglages avancés** contiennent ce qu'on ne touche presque jamais : port
 SSH, utilisateur, clé privée, et les groupes de commandes. Trois s'y ajoutent
@@ -113,6 +115,8 @@ les fait réapparaître telles quelles.
 | Jeu, Système, Émulateur, Core, Chemin du jeu | Ce qui est lancé ou sélectionné |
 | Jaquette | La boîte du jeu, affichée sur le dashboard |
 | Développeur, Éditeur, Genre, Région, Nombre de joueurs, Favori | Ce que le frontend dit du jeu |
+| Clip du jeu | Le chemin de la vidéo d'aperçu sur la console ; le plugin ne la rapatrie pas |
+| Dernière capture d'écran | Le chemin de la dernière capture, dans `/recalbox/share/screenshots` |
 | Dernier événement | Le dernier événement du frontend (`rungame`, `endgame`, `sleep`…) |
 | Frontend actif | EmulationStation tourne |
 | Température, Charge CPU, Mémoire utilisée | L'état de la machine |

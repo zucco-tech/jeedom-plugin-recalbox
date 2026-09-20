@@ -69,6 +69,8 @@ class recalbox extends eqLogic
         'jeu_region'        => array('Région du jeu', 'string', '', 0, 'jeu'),
         'jeu_joueurs'       => array('Nombre de joueurs', 'numeric', '', 0, 'jeu'),
         'jeu_favori'        => array('Jeu en favori', 'binary', '', 0, 'jeu'),
+        'jeu_video'         => array('Clip du jeu', 'string', '', 0, 'jeu'),
+        'capture'           => array('Dernière capture d\'écran', 'string', '', 0, 'jeu'),
         'dernier_evenement' => array('Dernier événement', 'string', '', 0, 'jeu'),
         'frontend'          => array('Frontend actif', 'binary', '', 0, 'jeu'),
         'temperature'       => array('Température', 'numeric', '°C', 1, 'mesures'),
@@ -458,14 +460,25 @@ class recalbox extends eqLogic
             );
 
             if ((int) $eqLogic->getConfiguration('relais', 1) === 1) {
-                $relais = $valeur('dernier_evenement') !== '';
+                /* Deux chemins possibles : Jeedom écoute le bus lui-même, ou
+                   un relais posé sur la console le lui répète. Le second se
+                   reconnaît à l'événement « relais » qu'il annonce en
+                   démarrant. */
+                $dernier = $valeur('dernier_evenement');
+                $recu = $dernier !== '';
+                $chemin = $recu
+                    ? ($dernier === 'relais'
+                        ? __('par le relais posé sur la console', __FILE__)
+                        : __('directement sur le bus de la console', __FILE__))
+                    : '';
                 $retour[] = array(
-                    'test' => '— ' . __('relais d\'événements', __FILE__),
-                    'result' => $relais
-                        ? __('Actif', __FILE__) . ' — ' . __('dernier événement', __FILE__) . ' : ' . $valeur('dernier_evenement')
+                    'test' => '— ' . __('événements en temps réel', __FILE__),
+                    'result' => $recu
+                        ? __('Reçus', __FILE__) . ' ' . $chemin . ' — '
+                            . __('dernier', __FILE__) . ' : ' . $dernier
                         : __('Aucun événement reçu', __FILE__),
-                    'advice' => $relais ? '' : __('Réinstallez le relais depuis la console, et vérifiez que mosquitto et curl sont présents', __FILE__),
-                    'state' => $relais,
+                    'advice' => $recu ? '' : __('Utilisez « Tester la connexion » : il dira si le bus de la console répond à Jeedom, et sinon ce qui manque au relais', __FILE__),
+                    'state' => $recu,
                 );
             }
         }

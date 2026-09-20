@@ -265,6 +265,10 @@ echo "ra_pseudo=$(grep -E '^[ ]*global\.retroachievements\.username[ ]*=' @CONF@
 echo "ra_hardcore=$(grep -E '^[ ]*global\.retroachievements\.hardcore[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
 echo "leds=$LEDS"
 echo "manettes=$(ls /dev/input/js* 2>/dev/null | wc -l)"
+# La dernière capture d'écran. Les dossiers partagés se remplissent de
+# fichiers qui n'en sont pas — vignettes Synology, Thumbs.db — d'où le
+# filtre sur l'extension.
+echo "capture=$(ls -t /recalbox/share/screenshots/*.png /recalbox/share/screenshots/*.jpg 2>/dev/null | head -1)"
 # Le nom des manettes : « AllInOneP1 », « 8BitDo SN30 Pro »… Le bouton
 # d'alimentation et les prises HDMI sont aussi des entrées : on les écarte.
 echo "manettes_noms=$(grep -E '^N: Name' /proc/bus/input/devices 2>/dev/null | cut -d'"' -f2 | grep -viE 'hdmi|pwr_button|power button|headset|gpio' | tr '\n' '|')"
@@ -302,7 +306,7 @@ echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 CHAMPS_DU_JEU = ('etat', 'jeu_en_cours', 'jeu', 'systeme', 'systeme_id',
                  'emulateur', 'core', 'chemin_rom', 'image', 'jeu_developpeur',
                  'jeu_editeur', 'jeu_genre', 'jeu_region', 'jeu_joueurs',
-                 'jeu_favori')
+                 'jeu_favori', 'jeu_video')
 
 ETATS_ANNONCES = {
     'shutdown': {'etat': 'Extinction'},
@@ -1143,6 +1147,7 @@ class Console:
             'jeu_region': '',
             'jeu_joueurs': 0,
             'jeu_favori': 0,
+            'jeu_video': '',
         })
 
     def _traduire(self, brut, etat_es=None):
@@ -1195,6 +1200,7 @@ class Console:
         joueurs = nombre(etat_es.get('Players'))
         valeurs['jeu_joueurs'] = int(joueurs) if joueurs is not None else 0
         valeurs['jeu_favori'] = 1 if (etat_es.get('Favorite') or '0').strip() == '1' else 0
+        valeurs['jeu_video'] = etat_es.get('VideoPath', '')
 
         for cle, logical in (('version', 'version'), ('hostname', 'hostname'), ('ip', 'ip'),
                              ('carte', 'carte'), ('modele', 'modele')):
@@ -1206,6 +1212,9 @@ class Console:
             nombre_lu = nombre(brut.get(cle))
             if nombre_lu is not None:
                 valeurs[cle] = int(nombre_lu)
+
+        if brut.get('capture') is not None:
+            valeurs['capture'] = brut['capture'].strip()
 
         if brut.get('manettes_noms') is not None:
             noms = [n.strip() for n in brut['manettes_noms'].split('|') if n.strip()]
@@ -1829,7 +1838,30 @@ def tester(config):
     brut = lire_collecte(sortie)
     brut['ms'] = int((time.time() - debut) * 1000)
     brut['recalbox'] = '1' if brut.get('version') else '0'
+    brut['bus'] = '1' if bus_joignable(console.hote) else '0'
     return brut
+
+
+def bus_joignable(hote, port=1883, delai=3):
+    """Le bus de la console accepte-t-il une connexion depuis ici ?
+
+    On se présente et on raccroche : c'est la seule façon de savoir si le
+    plugin pourra se passer d'un relais sur cette console-là.
+    """
+    essai = bus_mqtt.Bus(hote, (), lambda *_: None, port=port)
+    try:
+        essai.prise = socket.create_connection((hote, port), timeout=delai)
+        essai.prise.settimeout(delai)
+        essai._connecter()
+        return True
+    except Exception:
+        return False
+    finally:
+        if essai.prise is not None:
+            try:
+                essai.prise.close()
+            except OSError:
+                pass
 
 
 # ---------------------------------------------------------------------------

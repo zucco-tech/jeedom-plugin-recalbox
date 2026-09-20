@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0
+
+First release.
+
+- Console detection on the network, over mDNS, with a range scan as a fallback.
+- Periodic SSH poll: frontend state, current game and system, emulator, box art, temperature, load, memory, free space, volume, version.
+- Frontend events in real time, through a relay placed on the console.
+- Actions: shutdown, reboot, quit the game, restart the frontend, Kodi, volume, screen, launch a game, SSH command.
+- Commands split into groups, ticked per console.
+- Address follow-up: a console that changes address is found again by its name.

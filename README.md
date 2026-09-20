@@ -22,8 +22,8 @@ Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
 - Le mot de passe du compte `root` de la console : `recalboxroot` par défaut,
   ou celui affiché dans ce même menu si vous l'avez changé.
 
-Le plugin installe un environnement Python isolé avec
-[paramiko](https://www.paramiko.org/) pour la partie SSH.
+Jeedom installe lui-même les dépendances du plugin (Python et
+[paramiko](https://www.paramiko.org/), déclarés dans `plugin_info/packages.json`).
 
 ## Mise en route
 

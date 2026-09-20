@@ -93,42 +93,28 @@ class recalbox extends eqLogic
     // Dépendances
     // ----------------------------------------------------------------
 
-    private static function pythonVenv()
-    {
-        return realpath(__DIR__ . '/../..') . '/resources/python_venv/bin/python3';
-    }
-
+    /**
+     * L'installation des dépendances revient au coeur, qui lit
+     * plugin_info/packages.json et tient l'environnement Python du plugin.
+     * On se contente de vérifier ce qui compte vraiment : paramiko s'importe.
+     */
     public static function dependancy_info()
     {
-        $retour = array();
-        $retour['log'] = 'recalbox_update';
-        $retour['progress_file'] = jeedom::getTmpFolder('recalbox') . '/dependency';
-        $retour['state'] = 'ok';
+        $retour = array(
+            'log' => 'recalbox_packages',
+            'progress_file' => jeedom::getTmpFolder('recalbox') . '/dependency',
+            'state' => 'ok',
+        );
         if (file_exists($retour['progress_file'])) {
             $retour['state'] = 'in_progress';
-        } else {
-            /* Un venv peut exister sans que le module s'importe. */
-            $python = self::pythonVenv();
-            if (!file_exists($python)) {
-                $retour['state'] = 'nok';
-            } else {
-                exec(escapeshellarg($python) . ' -c "import paramiko" 2>&1', $sortie, $rc);
-                if ($rc !== 0) {
-                    $retour['state'] = 'nok';
-                }
-            }
+            return $retour;
+        }
+        $python = trim(system::getCmdPython3('recalbox'));
+        exec($python . ' -c "import paramiko" 2>&1', $sortie, $rc);
+        if ($rc !== 0) {
+            $retour['state'] = 'nok';
         }
         return $retour;
-    }
-
-    public static function dependancy_install()
-    {
-        log::remove('recalbox_update');
-        return array(
-            'script' => realpath(__DIR__ . '/../..') . '/resources/install_apt.sh '
-                . jeedom::getTmpFolder('recalbox') . '/dependency',
-            'log' => log::getPathToLog('recalbox_update'),
-        );
     }
 
     // ----------------------------------------------------------------

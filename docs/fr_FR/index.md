@@ -1,0 +1,186 @@
+# Plugin Recalbox
+
+Pilotez et surveillez vos consoles [Recalbox](https://www.recalbox.com/) depuis
+Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
+
+- **Ce qui se passe sur la console** : le système et le jeu en cours,
+  l'émulateur, la jaquette, l'état du frontend, la veille.
+- **L'état de la machine** : température, charge CPU, mémoire, espace libre,
+  temps de fonctionnement, version de Recalbox, adresse IP.
+- **Ce que Jeedom peut lui demander** : éteindre, redémarrer, quitter le jeu,
+  redémarrer le frontend, lancer Kodi, régler le volume, lancer un jeu.
+- **En temps réel** : un relais posé sur la console écoute le bus interne
+  d'EmulationStation et prévient Jeedom dès qu'un jeu démarre ou s'arrête.
+
+# Prérequis
+
+- Une Recalbox 9.x. Les versions 8.x fonctionnent également ; les différences
+  portent sur des commandes système dont le plugin a des replis.
+- **Le SSH activé sur la console** : menu `RÉGLAGES RÉSEAU` d'EmulationStation.
+- Le mot de passe du compte `root` de la console : `recalboxroot` par défaut,
+  ou celui affiché dans ce même menu si vous l'avez changé.
+
+Les dépendances (Python et paramiko) sont installées par Jeedom depuis la page
+du plugin.
+
+# Configuration du plugin
+
+Deux réglages, déjà devinés par Jeedom. Vous n'y touchez que si votre
+installation est particulière.
+
+- **Port des ordres** : le port sur lequel le démon écoute Jeedom, sur
+  `127.0.0.1` uniquement. À changer si ce port est déjà pris.
+- **Adresse de Jeedom vue des consoles** : le relais posé sur chaque console
+  appelle Jeedom par le réseau ; une adresse en `127.0.0.1` ne mène nulle part
+  depuis une Recalbox. Renseignez-la si Jeedom tourne dans un conteneur ou
+  derrière un port publié.
+
+# Ajouter une console
+
+Ouvrez la page du plugin. S'il n'y a encore aucune console, la **détection
+automatique** part toute seule : les Recalbox s'annoncent sur le réseau en
+mDNS, et le plugin les affiche avec leur nom et leur adresse.
+
+Cochez celles à ajouter, indiquez le mot de passe SSH, et validez.
+
+Si le multicast ne passe pas sur votre réseau (VLAN séparé, Wi-Fi avec
+isolation des clients), **Balayer la plage** essaie toutes les adresses d'un
+/24 : une machine est retenue si elle ouvre le SSH et que son gestionnaire web
+se présente comme une Recalbox. Vous pouvez aussi créer une console à la main
+avec **Ajouter**.
+
+# Configuration d'une console
+
+Quatre réglages suffisent :
+
+| Réglage | Rôle |
+| --- | --- |
+| Adresse | IP ou nom réseau de la console |
+| Mot de passe | Celui du compte `root`, stocké chiffré |
+| Relevé toutes les | Intervalle entre deux relevés complets, 10 s par défaut |
+| Événements en temps réel | Pose le relais sur la console |
+
+**Tester la connexion** dit ce que le plugin trouve au bout : version de
+Recalbox, présence du bus d'événements, de quoi rappeler Jeedom, et de l'outil
+d'arrêt propre.
+
+Les **réglages avancés** contiennent ce qu'on ne touche presque jamais : port
+SSH, utilisateur, clé privée, et les groupes de commandes.
+
+## Les groupes de commandes
+
+Un équipement peut créer une trentaine de commandes. Les groupes décident de
+ce qui s'affiche :
+
+| Groupe | Contenu | Par défaut |
+| --- | --- | --- |
+| Jeu en cours | Jeu, système, émulateur, jaquette, quitter, lancer un jeu | coché |
+| Mesures système | Température, CPU, mémoire, disque, version, adresse | coché |
+| Contrôle | Éteindre, redémarrer, relancer le frontend, volume | coché |
+| Kodi | Lancer Kodi | décoché |
+| Écran piloté | Luminosité, allumer et éteindre l'écran | décoché |
+| Commande SSH | Exécute sur la console le texte qu'on lui passe | décoché |
+
+Décocher un groupe **masque** ses commandes sans les supprimer : leur
+historique et les scénarios qui s'en servent restent intacts, et les recocher
+les fait réapparaître telles quelles.
+
+# Les commandes
+
+## Informations
+
+| Commande | Ce qu'elle dit |
+| --- | --- |
+| En ligne | La console répond en SSH |
+| État | Menus, Jeu en cours, Démonstration, Veille, Kodi, Frontend arrêté, Hors ligne |
+| Jeu en cours | Binaire, pratique pour un scénario |
+| Jeu, Système, Émulateur, Core, Chemin du jeu | Ce qui est lancé ou sélectionné |
+| Jaquette | L'image du jeu, affichée sur le dashboard |
+| Dernier événement | Le dernier événement du frontend (`rungame`, `endgame`, `sleep`…) |
+| Frontend actif | EmulationStation tourne |
+| Température, Charge CPU, Mémoire utilisée | L'état de la machine |
+| Espace libre, Disque utilisé | Sur le partage `/recalbox/share` |
+| Temps de fonctionnement, Version Recalbox, Nom réseau, Adresse IP | |
+| Volume, Musique du menu | Tels que Recalbox les a enregistrés |
+| Luminosité | Groupe « écran piloté » |
+
+## Actions
+
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| Rafraîchir | Force un relevé immédiat |
+| Éteindre / Redémarrer | Arrête l'émulateur en cours, puis coupe ou redémarre |
+| Quitter le jeu | Ferme l'émulateur et revient aux menus |
+| Redémarrer le frontend | Relance EmulationStation |
+| Lancer Kodi | Si Kodi est installé sur la console |
+| Régler le volume | Curseur 0–100, appliqué tout de suite et conservé |
+| Lancer un jeu | Titre = le système, message = le chemin du jeu |
+| Commande SSH | Une commande shell de votre choix, dans le message |
+| Allumer / Éteindre l'écran, Régler la luminosité | Groupe « écran piloté » |
+
+# Lancer un jeu depuis un scénario
+
+La commande **Lancer un jeu** est de type *message* : le **titre** porte le
+système (`snes`, `megadrive`…), le **message** porte le chemin du jeu.
+L'onglet **Jeux** de la console liste ce qu'elle contient et copie le chemin
+d'un clic.
+
+Le plugin appelle le lanceur de Recalbox directement, comme le fait
+EmulationStation. Le frontend n'en est pas averti : il reprendra la main quand
+l'émulateur se fermera. Si un jeu tourne déjà, il est arrêté d'abord.
+
+# Le relais d'événements
+
+Sans lui, un jeu lancé n'apparaît dans Jeedom qu'au relevé suivant. Avec lui,
+c'est immédiat.
+
+EmulationStation publie chacun de ses événements sur un bus MQTT interne à la
+console, et [ce bus n'écoute que sur
+127.0.0.1](https://wiki.recalbox.com/en/advanced-usage/scripts-on-emulationstation-events).
+Impossible de s'y abonner depuis Jeedom : le plugin dépose donc sur la console
+un script d'une cinquantaine de lignes,
+`/recalbox/share/userscripts/jeedom-recalbox(permanent).sh`, qui écoute le bus
+et appelle Jeedom à chaque événement. Le `(permanent)` de son nom demande au
+frontend de le relancer à chaque démarrage.
+
+Ce script porte un **jeton propre à cette console**, pas la clé d'API du
+plugin : le dossier `/recalbox/share` est partagé en Samba sans mot de passe,
+et ce qui s'y trouve est lisible de tout le réseau. Le jeton n'autorise qu'une
+chose, annoncer les événements de cette console.
+
+Le bouton **Réinstaller** réécrit le relais et le relance sans attendre.
+Décochez **Événements en temps réel** si vous préférez ne rien poser sur la
+console : le plugin se contentera de ses relevés.
+
+# Sécurité
+
+- Le mot de passe SSH est **chiffré** dans la base de Jeedom.
+- L'**empreinte SSH** de chaque console est retenue à la première connexion.
+  Si elle change, le plugin s'arrête et le dit : soit la console a été
+  réinstallée — le bouton **Oublier l'empreinte** repart d'une page blanche —,
+  soit quelqu'un répond à sa place.
+- La commande **Commande SSH** exécute sur la console le texte qu'on lui
+  passe. Elle n'est créée que si vous cochez son groupe.
+
+# Foire aux questions
+
+## La console reste hors ligne
+
+Vérifiez que le SSH est activé dans EmulationStation, puis utilisez *Tester la
+connexion*. Le journal `recalbox_daemon` donne le détail des tentatives.
+
+## Les jeux n'apparaissent pas en temps réel
+
+Le test de connexion dit si `mosquitto_sub` et `curl` ou `wget` sont présents
+sur la console. Sans eux, le relais ne peut pas fonctionner.
+
+## Une action ne fait rien
+
+Les outils système de Recalbox changent d'une version à l'autre. La commande
+*Commande SSH* permet de faire exécuter l'équivalent exact sur votre version.
+
+## La console change d'adresse toute seule
+
+En DHCP, un bail qui expire suffit. Le plugin la reconnaît à son nom, corrige
+l'équipement et vous le signale. Déclarer la console par son nom
+(`recalbox`) plutôt que par son adresse évite la question.

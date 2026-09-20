@@ -1,0 +1,184 @@
+# Recalbox plugin
+
+Control and watch your [Recalbox](https://www.recalbox.com/) consoles from
+Jeedom, without going through the Internet: everything happens over SSH on the
+local network.
+
+- **What happens on the console**: the current system and game, the emulator,
+  the box art, the frontend state, the screensaver.
+- **The state of the machine**: temperature, CPU load, memory, free space,
+  uptime, Recalbox version, IP address.
+- **What Jeedom can ask of it**: shut down, reboot, quit the game, restart the
+  frontend, launch Kodi, set the volume, launch a game.
+- **In real time**: a relay placed on the console listens to EmulationStation's
+  internal bus and tells Jeedom as soon as a game starts or stops.
+
+# Requirements
+
+- A Recalbox 9.x. Version 8.x works as well; the differences are in a few
+  system commands the plugin has fallbacks for.
+- **SSH enabled on the console**: `NETWORK SETTINGS` menu in EmulationStation.
+- The password of the console's `root` account: `recalboxroot` by default, or
+  the one shown in that same menu if you changed it.
+
+Dependencies (Python and paramiko) are installed by Jeedom from the plugin
+page.
+
+# Plugin configuration
+
+Two settings, both already guessed by Jeedom. You only touch them if your
+setup is unusual.
+
+- **Order port**: the port the daemon listens on for Jeedom, on `127.0.0.1`
+  only. Change it if that port is already taken.
+- **Jeedom address as the consoles see it**: the relay placed on each console
+  calls Jeedom over the network; a `127.0.0.1` address leads nowhere from a
+  Recalbox. Fill it in if Jeedom runs in a container or behind a published
+  port.
+
+# Adding a console
+
+Open the plugin page. If no console exists yet, **automatic detection** starts
+on its own: Recalbox consoles announce themselves over mDNS, and the plugin
+lists them with their name and address.
+
+Tick the ones to add, enter the SSH password, and confirm.
+
+If multicast does not pass on your network (separate VLAN, Wi-Fi with client
+isolation), **Scan the range** tries every address of a /24: a machine is kept
+if it opens SSH and its web manager introduces itself as a Recalbox. You can
+also create a console by hand with **Add**.
+
+# Console settings
+
+Four settings are enough:
+
+| Setting | Purpose |
+| --- | --- |
+| Address | IP or network name of the console |
+| Password | The `root` account's, stored encrypted |
+| Poll every | Interval between two full polls, 10 s by default |
+| Real-time events | Places the relay on the console |
+
+**Test the connection** reports what the plugin finds at the other end:
+Recalbox version, presence of the event bus, of a way to call Jeedom back, and
+of the clean shutdown tool.
+
+The **advanced settings** hold what you hardly ever touch: SSH port, user,
+private key, and the command groups.
+
+## Command groups
+
+A device can create about thirty commands. Groups decide what is shown:
+
+| Group | Contents | Default |
+| --- | --- | --- |
+| Current game | Game, system, emulator, box art, quit, launch a game | ticked |
+| System measurements | Temperature, CPU, memory, disk, version, address | ticked |
+| Control | Shut down, reboot, restart the frontend, volume | ticked |
+| Kodi | Launch Kodi | unticked |
+| Driven screen | Brightness, turn the screen on and off | unticked |
+| SSH command | Runs on the console whatever it is given | unticked |
+
+Unticking a group **hides** its commands without deleting them: their history
+and the scenarios using them stay intact, and ticking it back brings them into
+view unchanged.
+
+# Commands
+
+## Information
+
+| Command | What it says |
+| --- | --- |
+| Online | The console answers over SSH |
+| State | Menus, Playing, Demo, Sleep, Kodi, Frontend stopped, Offline |
+| Game running | Binary, handy in a scenario |
+| Game, System, Emulator, Core, Game path | What is running or selected |
+| Box art | The game image, shown on the dashboard |
+| Last event | The frontend's last event (`rungame`, `endgame`, `sleep`…) |
+| Frontend running | EmulationStation is up |
+| Temperature, CPU load, Memory used | The state of the machine |
+| Free space, Disk used | On the `/recalbox/share` share |
+| Uptime, Recalbox version, Network name, IP address | |
+| Volume, Menu music | As Recalbox recorded them |
+| Brightness | « Driven screen » group |
+
+## Actions
+
+| Command | What it does |
+| --- | --- |
+| Refresh | Forces an immediate poll |
+| Shut down / Reboot | Stops the running emulator, then powers off or reboots |
+| Quit the game | Closes the emulator and goes back to the menus |
+| Restart the frontend | Restarts EmulationStation |
+| Launch Kodi | If Kodi is installed on the console |
+| Set the volume | 0–100 slider, applied at once and kept |
+| Launch a game | Title = the system, message = the game path |
+| SSH command | A shell command of your choice, in the message |
+| Turn the screen on / off, Set the brightness | « Driven screen » group |
+
+# Launching a game from a scenario
+
+The **Launch a game** command is of type *message*: the **title** carries the
+system (`snes`, `megadrive`…), the **message** carries the game path. The
+console's **Games** tab lists what it holds and copies a path in one click.
+
+The plugin calls Recalbox's own launcher, the one EmulationStation uses. The
+frontend is not told about it: it takes over again when the emulator closes.
+If a game is already running, it is stopped first.
+
+# The event relay
+
+Without it, a game that starts only shows up in Jeedom at the next poll. With
+it, it is immediate.
+
+EmulationStation publishes each of its events on an MQTT bus internal to the
+console, and [that bus only listens on
+127.0.0.1](https://wiki.recalbox.com/en/advanced-usage/scripts-on-emulationstation-events).
+Subscribing to it from Jeedom is impossible, so the plugin places on the
+console a fifty-line script,
+`/recalbox/share/userscripts/jeedom-recalbox(permanent).sh`, which listens to
+the bus and calls Jeedom on every event. The `(permanent)` in its name asks
+the frontend to restart it at every boot.
+
+That script carries a **token specific to this console**, not the plugin's API
+key: the `/recalbox/share` folder is shared over Samba without a password, and
+what sits there can be read from the whole network. The token allows one thing
+only — announcing this console's events.
+
+The **Reinstall** button rewrites the relay and restarts it right away. Untick
+**Real-time events** if you would rather put nothing on the console: the
+plugin will make do with its polls.
+
+# Security
+
+- The SSH password is **encrypted** in Jeedom's database.
+- Each console's **SSH fingerprint** is remembered at the first connection. If
+  it changes, the plugin stops and says so: either the console was reinstalled
+  — the **Forget the fingerprint** button starts over — or someone is
+  answering in its place.
+- The **SSH command** runs on the console whatever it is given. It is only
+  created if you tick its group.
+
+# Frequently asked questions
+
+## The console stays offline
+
+Check that SSH is enabled in EmulationStation, then use *Test the connection*.
+The `recalbox_daemon` log details every attempt.
+
+## Games do not show up in real time
+
+The connection test says whether `mosquitto_sub` and `curl` or `wget` are
+present on the console. Without them, the relay cannot work.
+
+## An action does nothing
+
+Recalbox's system tools change from one version to the next. The *SSH command*
+lets you run the exact equivalent on your version.
+
+## The console changes address on its own
+
+With DHCP, an expiring lease is enough. The plugin recognises it by its name,
+corrects the device and tells you. Declaring the console by its name
+(`recalbox`) rather than its address avoids the question altogether.

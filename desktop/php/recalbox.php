@@ -249,7 +249,7 @@ sendVarToJS('recalbox_aucune', count($eqLogics) === 0 ? 1 : 0);
                       echo '<label class="checkbox-inline" style="margin-right:14px;">';
                       echo '<input type="checkbox" class="eqLogicAttr groupeCmd" data-l1key="configuration" '
                           . 'data-l2key="groupes" data-l3key="' . $cle . '" data-defaut="' . $def[1] . '"/> '
-                          . '{{' . $def[0] . '}}';
+                          . __($def[0], __FILE__);
                       echo '</label>';
                   }
                   ?>

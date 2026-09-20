@@ -298,6 +298,12 @@ echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 # Le sujet s'écrit sans barre oblique initiale, mais la documentation de
 # Recalbox en montre une : on écoute les deux, un abonnement de plus ne coûte
 # rien et aucun événement ne se perd.
+# Ce qu'un événement du frontend renseigne à lui seul.
+CHAMPS_DU_JEU = ('etat', 'jeu_en_cours', 'jeu', 'systeme', 'systeme_id',
+                 'emulateur', 'core', 'chemin_rom', 'image', 'jeu_developpeur',
+                 'jeu_editeur', 'jeu_genre', 'jeu_region', 'jeu_joueurs',
+                 'jeu_favori')
+
 ETATS_ANNONCES = {
     'shutdown': {'etat': 'Extinction'},
     'reboot': {'etat': 'Redémarrage'},
@@ -305,8 +311,24 @@ ETATS_ANNONCES = {
     'sleep': {'etat': 'Veille'},
 }
 
-SUJETS = ('Recalbox/EmulationStation/Event', '/Recalbox/EmulationStation/Event',
+SUJETS = ('Recalbox/EmulationStation/EventJson',
+          'Recalbox/EmulationStation/Event', '/Recalbox/EmulationStation/Event',
           'Recalbox/WebAPI/SystemInfo')
+
+# Ce que l'action annonce de l'état du frontend, quand celui-ci ne le dit
+# pas lui-même : le JSON du bus donne l'action, pas l'état.
+ETAT_SELON_ACTION = {
+    'rungame': 'playing',
+    'rundemo': 'demo',
+    'endgame': 'selected',
+    'enddemo': 'selected',
+    'gameselected': 'selected',
+    'startgameclip': 'selected',
+    'stopgameclip': 'selected',
+    'systemselected': 'selected',
+    'start': 'selected',
+    'wakeup': 'selected',
+}
 
 # Le bus publie ses mesures chaque seconde : Jeedom n'a pas besoin de les
 # recevoir à ce rythme, et son historique encore moins. On n'en retient
@@ -617,6 +639,54 @@ def lire_collecte(sortie):
     return brut
 
 
+def etat_selon_json(charge):
+    """L'événement JSON du bus, rendu sous la forme du fichier d'état.
+
+    Le frontend publie deux fois le même événement : un mot seul sur
+    « …/Event », et tout ce qu'il sait sur « …/EventJson ». Le second dit
+    le jeu, son système, ses médias et ses métadonnées — de quoi se passer
+    d'aller relire /tmp/es_state.inf sur la console.
+
+    On le ramène aux clés du fichier d'état pour n'avoir qu'une seule
+    traduction à entretenir.
+    """
+    try:
+        donnees = json.loads(charge)
+    except (ValueError, TypeError):
+        return {}
+    if not isinstance(donnees, dict):
+        return {}
+    action = str(donnees.get('Action') or '')
+    systeme = donnees.get('System') or {}
+    jeu = donnees.get('Game') or {}
+    emulateur = jeu.get('SelectedEmulator') or systeme.get('DefaultEmulator') or {}
+
+    etat = {'Action': action, 'State': ETAT_SELON_ACTION.get(action, 'selected')}
+    for cle, valeur in (
+            ('System', systeme.get('System')),
+            ('SystemId', systeme.get('SystemId')),
+            ('Emulator', emulateur.get('Emulator')),
+            ('Core', emulateur.get('Core')),
+            ('Game', jeu.get('Game')),
+            ('GamePath', jeu.get('GamePath')),
+            ('ImagePath', jeu.get('ImagePath')),
+            ('BoxPath', jeu.get('BoxPath')),
+            ('VideoPath', jeu.get('VideoPath')),
+            ('Developer', jeu.get('Developer')),
+            ('Publisher', jeu.get('Publisher')),
+            ('Players', jeu.get('Players')),
+            ('Region', jeu.get('Region')),
+            ('Genre', jeu.get('Genre')),
+            ('Favorite', jeu.get('Favorite')),
+            ('IsFolder', jeu.get('IsFolder'))):
+        if valeur is None:
+            continue
+        if isinstance(valeur, bool):
+            valeur = '1' if valeur else '0'
+        etat[cle] = str(valeur)
+    return etat
+
+
 def lire_es_state(b64):
     """Le fichier d'état du frontend, encodé en base64 par le relevé."""
     if not b64:
@@ -887,6 +957,7 @@ class Console:
         # Le bus de la console, quand elle le laisse écouter de loin.
         self.bus = None
         self.evenement_bus = None
+        self.bus_bavard = False
         self.relais_en_place = None
         self.mesures_bus = 0.0
         self.en_jeu = False
@@ -1074,10 +1145,15 @@ class Console:
             'jeu_favori': 0,
         })
 
-    def _traduire(self, brut):
-        """Du relevé brut aux valeurs que Jeedom affiche."""
+    def _traduire(self, brut, etat_es=None):
+        """Du relevé brut aux valeurs que Jeedom affiche.
+
+        L'état du frontend vient du fichier relevé sur la console, ou tout
+        fait du bus quand celui-ci le publie en JSON.
+        """
         valeurs = {'en_ligne': 1}
-        etat_es = lire_es_state(brut.get('etat', ''))
+        if etat_es is None:
+            etat_es = lire_es_state(brut.get('etat', ''))
 
         frontend = nombre(brut.get('frontend'), 0) or 0
         kodi = nombre(brut.get('kodi'), 0) or 0
@@ -1301,7 +1377,14 @@ class Console:
 
     def _message_bus(self, sujet, charge):
         """Ce que le bus annonce : un événement du frontend, ou des mesures."""
-        if sujet.endswith('EmulationStation/Event'):
+        if sujet.endswith('EventJson'):
+            self.bus_bavard = True
+            self._evenement_du_bus(etat_selon_json(charge))
+        elif sujet.endswith('EmulationStation/Event'):
+            # Le même événement arrive en deux exemplaires, un mot seul et
+            # sa version détaillée : inutile de traiter les deux.
+            if self.bus_bavard:
+                return
             nom = (charge or '').strip()
             if nom:
                 # Le relevé qui suit lira le fichier d'état : l'événement
@@ -1310,6 +1393,28 @@ class Console:
                 self.reveil.set()
         elif sujet.endswith('WebAPI/SystemInfo'):
             self._mesures_du_bus(charge)
+
+    def _evenement_du_bus(self, etat_es):
+        """Un événement détaillé : le jeu change dans Jeedom sans attendre.
+
+        Le relevé suivant est tout de même demandé — les couleurs des
+        touches changent d'un jeu à l'autre, et elles se lisent sur la
+        console.
+        """
+        nom = etat_es.get('Action', '')
+        if not nom:
+            return
+        log.debug('%s : événement %s (%s)', self.etiquette, nom,
+                  etat_es.get('Game', ''))
+        valeurs = {'dernier_evenement': nom}
+        brut = {'frontend': '1', 'kodi': '0',
+                'emulateur_actif': '1' if etat_es.get('State') == 'playing' else '0'}
+        traduit = self._traduire(brut, etat_es)
+        for cle in CHAMPS_DU_JEU:
+            valeurs[cle] = traduit.get(cle, '')
+        valeurs.update(ETATS_ANNONCES.get(nom, {}))
+        self._changer(valeurs)
+        self.reveil.set()
 
     def _lien_bus(self, connecte):
         if connecte:
@@ -1455,8 +1560,7 @@ class Console:
                     'emulateur_actif': '1' if etat_es.get('State') == 'playing' else '0',
                     'kodi': '0'}
             traduit = self._traduire(brut)
-            for cle in ('etat', 'jeu_en_cours', 'jeu', 'systeme', 'systeme_id',
-                        'emulateur', 'core', 'chemin_rom', 'image'):
+            for cle in CHAMPS_DU_JEU:
                 valeurs[cle] = traduit.get(cle, '')
         valeurs.update(ETATS_ANNONCES.get(nom, {}))
         self._changer(valeurs)

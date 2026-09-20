@@ -11,128 +11,78 @@ qui reste à prendre. La documentation publiée vit dans `fr_FR/` et
 
 ---
 
-## À prendre tout de suite
+## Fait
 
-Des informations déjà relevées, qu'il suffit d'exposer.
+Ce qui est passé du carnet au plugin, le 20 septembre 2026.
 
-### Le jeu, en entier
+### Le jeu, en entier — fait
 
-`/tmp/es_state.inf` livre à chaque changement d'écran bien plus que ce que
-le plugin en garde :
+`Developer`, `Publisher`, `Players`, `Genre`, `Region`, `Favorite` sont
+devenus des commandes ; la tuile montre le genre et le nombre de joueurs, et
+affiche `BoxPath` — la boîte — plutôt que la capture d'écran.
 
-| Clé | Exemple | Ce qu'on en ferait |
-|---|---|---|
-| `Developer` | Probe Entertainment | info `jeu_developpeur` |
-| `Publisher` | Acclaim Entertainment | info `jeu_editeur` |
-| `Players` | 1 | info `jeu_joueurs` — « à deux ? » en scénario |
-| `Genre` / `GenreId` | Beat'em All / 263 | info `jeu_genre` |
-| `Region` | eu,us | info `jeu_region` |
-| `Favorite` | 0 | info binaire `jeu_favori` |
-| `BoxPath` | …/media/boxes/… | jaquette de boîte, plus belle que `ImagePath` |
-| `VideoPath` | …/media/videos/… | le clip du jeu, affichable dans la tuile |
-| `Adult` | 0 | un scénario « pas ça quand les enfants sont là » |
-| `IsFolder` | 0 | distinguer un dossier d'un jeu |
-| `Action` | `startgameclip` | ce que fait le frontend à l'instant |
+### La santé de l'alimentation — fait
 
-Coût : quelques lignes. Le fichier est déjà lu en entier ; seules les clés
-retenues sont publiées.
+`vcgencmd get_throttled` est lu à chaque relevé et traduit : « Correcte »,
+« Alerte : sous-tension », « Correcte, mais a déjà été bridé par la chaleur
+depuis le démarrage ». La tuile n'affiche cette ligne, en rouge, que lorsque
+ça va mal.
 
-### La santé de l'alimentation
+### Le nom des manettes, le réseau, la branche, la ludothèque — fait
 
-`vcgencmd get_throttled` répond `0x0` sur une borne saine, et allume ses
-bits quand le Pi a manqué de courant ou trop chauffé — la panne la plus
-courante d'une borne, et la plus difficile à diagnostiquer de loin.
+`AllInOneP1, AllInOneP2` ; « Ethernet gigabit » ; « Alpha » ; 164 systèmes et
+83 706 jeux, recomptés une fois par heure — lire toutes les gamelists prend
+plusieurs secondes et un jeu ne s'ajoute pas tout seul.
 
-```
-throttled=0x0        # tout va bien
-0x50005              # sous-tension, maintenant et depuis le démarrage
-```
+### Le défi Recalbox du mois — fait
 
-Info `alimentation` (« correcte », « sous-tension », « bridée par la
-chaleur ») et une alerte de scénario qui vaut mieux qu'une borne qui
-redémarre sans raison. `vcgencmd measure_volts` complète (0.8487 V ici).
+`challenges.lastannounced=2026-08-blazstar-t1` devient « Blazstar — août 2026
+(palier 1) ».
 
-### Le nom des manettes
+### Parler MQTT directement — fait
 
-`/proc/bus/input/devices` nomme ce qui est branché : `AllInOneP1`,
-`AllInOneP2`, `pwr_button`. Le plugin n'en compte aujourd'hui que le
-nombre. Une info `manettes_noms` dirait laquelle est tombée en panne de
-pile.
+Jeedom s'abonne au bus de la console, ne dépose plus rien là-bas, et retire
+le relais qu'il y avait posé. Le sujet `Recalbox/EmulationStation/EventJson`
+porte tout l'état du jeu : un événement suffit, sans aller relire
+`/tmp/es_state.inf`. `Recalbox/WebAPI/SystemInfo` donne température et charge,
+dont on retient une mesure toutes les quinze secondes.
 
-### La ludothèque en chiffres
+### La musique en cours — fait
 
-`ls /recalbox/share/roms` et un `grep -c '<game'` sur les gamelists : 164
-systèmes, 83 706 jeux. Une info `systemes_installes` et `jeux_total`, à
-relever une fois par jour — pas à chaque relevé, le compte est long.
-
-### Le défi Recalbox du mois
-
-`challenges.lastannounced=2026-08-blazstar-t1` : Recalbox annonce un défi
-mensuel, distinct de RetroAchievements. Le plugin sait déjà lire
-`recalbox.conf` ; il manque l'info `defi_du_mois` et son libellé.
-
-### La branche de mise à jour
-
-`updates.enabled=1`, `updates.type=alpha` : dire sur quelle branche tourne
-la borne évite bien des surprises. Info `branche_maj`, et une alerte quand
-une borne de salon passe en `alpha`.
-
-### Le réseau
-
-`ip link` liste `eth0`/`wlan0`, `/sys/class/net/eth0/speed` donne 1000 —
-Ethernet gigabit ici. Infos `reseau_type` et `reseau_debit`, et le SSID
-quand la borne est en Wi-Fi (`wifi.enabled`, `wifi.region`).
+Le cache de la playlist nomme ses fichiers d'après le `md5` que la liste
+annonce : l'entrée correspondante donne le titre et l'artiste. À défaut, les
+étiquettes ID3 du fichier, de tête puis de fin.
 
 ---
 
-## Le gros morceau : parler MQTT directement
-
-**C'est l'évolution qui change le plugin.**
+## Ce que l'écoute directe du bus a changé
 
 La borne fait tourner un broker MQTT qui **écoute sur toutes ses
-interfaces**, pas seulement en local — vérifié le 20 septembre 2026 :
+interfaces** — vérifié le 20 septembre 2026 :
 
 ```
 tcp  0  0 0.0.0.0:1883  0.0.0.0:*  LISTEN
 ```
 
-Une connexion depuis Jeedom est acceptée sans mot de passe, et
-l'abonnement à `#` fonctionne. Deux conséquences :
+Une connexion depuis Jeedom est acceptée sans mot de passe. Trois sujets
+servent :
 
-### Plus rien à déposer sur la borne
+| Sujet | Ce qu'il donne |
+|---|---|
+| `Recalbox/EmulationStation/EventJson` | tout l'état du jeu à chaque événement |
+| `Recalbox/EmulationStation/Event` | le même événement, réduit à un mot — le repli |
+| `Recalbox/WebAPI/SystemInfo` | température et charge par cœur, chaque seconde |
 
-Aujourd'hui le plugin y installe un relais
-(`jeedom-recalbox(permanent).sh`) dont le seul rôle est de réémettre les
-événements MQTT vers Jeedom. Si Jeedom s'abonne lui-même, ce relais
-disparaît : plus de fichier déposé, plus de jeton à gérer, plus de
-question sur ce que le plugin écrit sur une machine qui ne lui appartient
-pas. Le relais resterait en repli pour les Recalbox dont le broker n'écoute
-qu'en local.
+Le relais déposé sur la console n'a plus de raison d'être : le plugin le
+retire de lui-même, et ne le repose que si le bus reste hors de portée.
 
-### Des mesures à la seconde, sans SSH
+`memory.free` et `memory.available` valent souvent 0 dans `SystemInfo` : ce
+champ-là n'est pas fiable, la mémoire continue d'être lue par SSH. Le SSH
+reste de toute façon nécessaire pour agir — éteindre, lancer un jeu, piloter
+les LEDs — et pour tout ce que le bus ne publie pas.
 
-`Recalbox/WebAPI/SystemInfo` est publié **chaque seconde** :
-
-```json
-{"timestamp":"2026-09-20T13:01:28.732+0200",
- "cpus":{"0":{"consumption":[6.80]},"1":{"consumption":[1.01]},
-         "2":{"consumption":[6.00]},"3":{"consumption":[0.00]}},
- "memory":{"total":4236410880,"free":[0],"available":[0]},
- "temperature":{"unit":"°C","temperatures":[52.90]}}
-```
-
-Température et charge par cœur, en direct, sans ouvrir une session SSH
-toutes les trente secondes. Les courbes de la tuile y gagneraient une
-résolution qu'aucun relevé périodique n'atteindra. À noter : `free` et
-`available` valent souvent 0 — ce champ n'est pas fiable, la mémoire
-restera lue par SSH.
-
-Le SSH ne disparaît pas pour autant : il reste nécessaire pour agir
-(éteindre, lancer un jeu, piloter les LEDs) et pour tout ce que le broker
-ne publie pas.
-
-Coût : une implémentation MQTT dans le démon — le protocole tient en deux
-cents lignes pour ce qu'on en fait, et évite une dépendance de plus.
+Le frontend n'écoute rien sur ce bus : il ne fait qu'y annoncer. Aucun ordre
+ne passe par là, tout ordre reste du SSH.
 
 ---
 

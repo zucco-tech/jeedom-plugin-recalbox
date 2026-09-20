@@ -186,8 +186,11 @@ subprocess.run(['docker', 'exec', 'faux-recalbox', 'sh', '-c',
     % etat_texte.decode().replace('\n', '\\n')], check=True)
 etat = base64.b64encode(etat_texte).decode()
 assert ordre({'action': 'evenement', 'eqId': 3, 'event': 'endgame', 'state': etat})['ok']
+# Un relevé parti avant le pkill peut arriver après l'événement : on attend
+# que tout se soit posé, pas l'instant qui suit l'annonce.
 assert fini(lambda: valeurs()[3].get('dernier_evenement') == 'endgame'
-                    and valeurs()[3].get('etat') == 'Menus')
+                    and valeurs()[3].get('etat') == 'Menus'
+                    and valeurs()[3].get('jeu_en_cours') == 0)
 v = valeurs()[3]
 assert v['etat'] == 'Menus' and v['jeu_en_cours'] == 0 and v['jeu'] == 'Sonic', v
 print('événement du frontend  : ok')

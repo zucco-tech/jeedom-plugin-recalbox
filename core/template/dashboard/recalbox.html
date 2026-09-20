@@ -99,8 +99,11 @@
     .recalbox-tuile .rb-touches { margin-top: 8px; }
     .recalbox-tuile .rb-touches .joueur { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
     .recalbox-tuile .rb-touches .etiquette { font-size: 9.5px; opacity: .55; width: 16px; }
-    .recalbox-tuile .rb-touches .touche { width: 13px; height: 13px; border-radius: 3px;
-      border: 1px solid rgba(255, 255, 255, .14); }
+    .recalbox-tuile .rb-touches .touche { width: 15px; height: 15px; border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, .16); font-size: 8.5px; line-height: 13px;
+      text-align: center; color: rgba(0, 0, 0, .55); font-weight: 600; }
+    .recalbox-tuile .rb-touches .touche.eteinte { background: transparent !important;
+      border-style: dashed; color: rgba(255, 255, 255, .3); }
     .recalbox-tuile .rb-corps { position: relative; }
     .recalbox-tuile .rb-fond { position: absolute; inset: 0; z-index: 0; opacity: .1;
       background-size: cover; background-position: center; filter: blur(6px) saturate(1.4);
@@ -238,12 +241,17 @@
           $.each(joueurs, function (i, joueur) {
             var ligne = $('<div class="joueur">')
               .append($('<span class="etiquette">').text('J' + (i + 1)));
+            var noms = ['1', '2', '3', '4', '5', '6', 'SE', 'ST'];
             $.each(couleurs[joueur], function (j, couleur) {
-              $('<span class="touche">').css('background', couleur).appendTo(ligne);
+              $('<span class="touche">').text(noms[j] || '')
+                .attr('title', (noms[j] || '') + ' · ' + couleur)
+                .toggleClass('eteinte', couleur === '#000000')
+                .css('background', couleur).appendTo(ligne);
             });
             if (i === 0 && couleurs.hk) {
-              $('<span class="touche">').css('background', couleurs.hk)
-                .attr('title', 'hotkey').appendTo(ligne);
+              $('<span class="touche">').text('HK').attr('title', 'hotkey · ' + couleurs.hk)
+                .toggleClass('eteinte', couleurs.hk === '#000000')
+                .css('background', couleurs.hk).appendTo(ligne);
             }
             ligne.appendTo(rangees);
           });

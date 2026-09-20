@@ -31,62 +31,63 @@ class recalbox extends eqLogic
     const PORT_DEFAUT = 55830;
     const INTERVALLE_DEFAUT = 10;
 
+    /* Les groupes de commandes.
+       clé => [libellé, coché par défaut] */
+    const GROUPES = array(
+        'jeu'      => array('Jeu en cours', 1),
+        'mesures'  => array('Mesures système', 1),
+        'controle' => array('Contrôle', 1),
+        'kodi'     => array('Kodi', 0),
+        'ecran'    => array('Écran piloté', 0),
+        'ssh'      => array('Commande SSH', 0),
+    );
+
     /* Les commandes info.
-       logicalId => [nom, sous-type, unité, historisée par défaut] */
+       logicalId => [nom, sous-type, unité, historisée par défaut, groupe]
+       Un groupe vide : la commande est toujours créée. */
     const INFOS = array(
-        'en_ligne'          => array('En ligne', 'binary', '', 0),
-        'etat'              => array('État', 'string', '', 0),
-        'jeu_en_cours'      => array('Jeu en cours', 'binary', '', 0),
-        'jeu'               => array('Jeu', 'string', '', 0),
-        'systeme'           => array('Système', 'string', '', 0),
-        'systeme_id'        => array('Identifiant système', 'string', '', 0),
-        'emulateur'         => array('Émulateur', 'string', '', 0),
-        'core'              => array('Core', 'string', '', 0),
-        'chemin_rom'        => array('Chemin du jeu', 'string', '', 0),
-        'image'             => array('Jaquette', 'string', '', 0),
-        'dernier_evenement' => array('Dernier événement', 'string', '', 0),
-        'frontend'          => array('Frontend actif', 'binary', '', 0),
-        'temperature'       => array('Température', 'numeric', '°C', 1),
-        'cpu'               => array('Charge CPU', 'numeric', '%', 1),
-        'memoire'           => array('Mémoire utilisée', 'numeric', '%', 0),
-        'disque_libre'      => array('Espace libre', 'numeric', 'Go', 0),
-        'disque_utilise'    => array('Disque utilisé', 'numeric', '%', 0),
-        'uptime'            => array('Temps de fonctionnement', 'numeric', 's', 0),
-        'version'           => array('Version Recalbox', 'string', '', 0),
-        'hostname'          => array('Nom réseau', 'string', '', 0),
-        'ip'                => array('Adresse IP', 'string', '', 0),
-        'volume'            => array('Volume', 'numeric', '%', 0),
-        'musique'           => array('Musique du menu', 'binary', '', 0),
-        'luminosite'        => array('Luminosité', 'numeric', '%', 0),
+        'en_ligne'          => array('En ligne', 'binary', '', 0, ''),
+        'etat'              => array('État', 'string', '', 0, ''),
+        'jeu_en_cours'      => array('Jeu en cours', 'binary', '', 0, 'jeu'),
+        'jeu'               => array('Jeu', 'string', '', 0, 'jeu'),
+        'systeme'           => array('Système', 'string', '', 0, 'jeu'),
+        'systeme_id'        => array('Identifiant système', 'string', '', 0, 'jeu'),
+        'emulateur'         => array('Émulateur', 'string', '', 0, 'jeu'),
+        'core'              => array('Core', 'string', '', 0, 'jeu'),
+        'chemin_rom'        => array('Chemin du jeu', 'string', '', 0, 'jeu'),
+        'image'             => array('Jaquette', 'string', '', 0, 'jeu'),
+        'dernier_evenement' => array('Dernier événement', 'string', '', 0, 'jeu'),
+        'frontend'          => array('Frontend actif', 'binary', '', 0, 'jeu'),
+        'temperature'       => array('Température', 'numeric', '°C', 1, 'mesures'),
+        'cpu'               => array('Charge CPU', 'numeric', '%', 1, 'mesures'),
+        'memoire'           => array('Mémoire utilisée', 'numeric', '%', 0, 'mesures'),
+        'disque_libre'      => array('Espace libre', 'numeric', 'Go', 0, 'mesures'),
+        'disque_utilise'    => array('Disque utilisé', 'numeric', '%', 0, 'mesures'),
+        'uptime'            => array('Temps de fonctionnement', 'numeric', 's', 0, 'mesures'),
+        'version'           => array('Version Recalbox', 'string', '', 0, 'mesures'),
+        'hostname'          => array('Nom réseau', 'string', '', 0, 'mesures'),
+        'ip'                => array('Adresse IP', 'string', '', 0, 'mesures'),
+        'volume'            => array('Volume', 'numeric', '%', 0, 'controle'),
+        'musique'           => array('Musique du menu', 'binary', '', 0, 'controle'),
+        'luminosite'        => array('Luminosité', 'numeric', '%', 0, 'ecran'),
     );
 
     /* Les commandes action.
-       logicalId => [nom, sous-type, info liée, demander confirmation] */
+       logicalId => [nom, sous-type, info liée, confirmation, groupe] */
     const ACTIONS = array(
-        'rafraichir'          => array('Rafraîchir', 'other', '', 0),
-        'arreter'             => array('Éteindre', 'other', '', 1),
-        'redemarrer'          => array('Redémarrer', 'other', '', 1),
-        'quitter_jeu'         => array('Quitter le jeu', 'other', '', 0),
-        'redemarrer_frontend' => array('Redémarrer le frontend', 'other', '', 1),
-        'lancer_kodi'         => array('Lancer Kodi', 'other', '', 0),
-        'volume_regler'       => array('Régler le volume', 'slider', 'volume', 0),
-        'lancer_jeu'          => array('Lancer un jeu', 'message', '', 0),
-        'commande'            => array('Commande SSH', 'message', '', 1),
-        'ecran_on'            => array('Allumer l\'écran', 'other', '', 0),
-        'ecran_off'           => array('Éteindre l\'écran', 'other', '', 0),
-        'luminosite_regler'   => array('Régler la luminosité', 'slider', 'luminosite', 0),
+        'rafraichir'          => array('Rafraîchir', 'other', '', 0, ''),
+        'quitter_jeu'         => array('Quitter le jeu', 'other', '', 0, 'jeu'),
+        'lancer_jeu'          => array('Lancer un jeu', 'message', '', 0, 'jeu'),
+        'arreter'             => array('Éteindre', 'other', '', 1, 'controle'),
+        'redemarrer'          => array('Redémarrer', 'other', '', 1, 'controle'),
+        'redemarrer_frontend' => array('Redémarrer le frontend', 'other', '', 1, 'controle'),
+        'volume_regler'       => array('Régler le volume', 'slider', 'volume', 0, 'controle'),
+        'lancer_kodi'         => array('Lancer Kodi', 'other', '', 0, 'kodi'),
+        'ecran_on'            => array('Allumer l\'écran', 'other', '', 0, 'ecran'),
+        'ecran_off'           => array('Éteindre l\'écran', 'other', '', 0, 'ecran'),
+        'luminosite_regler'   => array('Régler la luminosité', 'slider', 'luminosite', 0, 'ecran'),
+        'commande'            => array('Commande SSH', 'message', '', 1, 'ssh'),
     );
-
-    /* Ces commandes ne sont créées que si la console a un écran piloté par le
-       système (petite borne, écran DSI, rétroéclairage). Sur un PC ou une box
-       branchée en HDMI, elles ne feraient rien : on ne les affiche pas. */
-    const COMMANDES_ECRAN = array('luminosite', 'ecran_on', 'ecran_off', 'luminosite_regler');
-
-    /* « Commande SSH » exécute sur la console le texte qu'on lui donne. C'est
-       utile pour rattraper une version de Recalbox qui ne répond pas comme
-       les autres, mais toute personne autorisée à agir sur l'équipement peut
-       alors faire exécuter n'importe quoi : on ne la crée que sur demande. */
-    const COMMANDES_LIBRES = array('commande');
 
     // ----------------------------------------------------------------
     // Dépendances
@@ -903,11 +904,6 @@ class recalbox extends eqLogic
     // Équipement
     // ----------------------------------------------------------------
 
-    public function aEcran()
-    {
-        return (int) $this->getConfiguration('ecran', 0) === 1;
-    }
-
     /**
      * Le jeton que le relais présente en appelant Jeedom.
      *
@@ -954,89 +950,104 @@ class recalbox extends eqLogic
         }
     }
 
+    /**
+     * Ce groupe de commandes est-il demandé pour cette console ?
+     *
+     * Les anciens équipements portaient deux cases séparées (« écran piloté »
+     * et « commande SSH libre ») : on les relit ici, pour qu'une mise à jour
+     * du plugin ne change rien à ce qu'ils affichent.
+     */
+    public function groupeActif($_groupe)
+    {
+        if ($_groupe === '') {
+            return true;
+        }
+        $choix = $this->getConfiguration('groupes', null);
+        if (is_array($choix) && array_key_exists($_groupe, $choix)) {
+            return (int) $choix[$_groupe] === 1;
+        }
+        if ($_groupe === 'ecran') {
+            return (int) $this->getConfiguration('ecran', 0) === 1;
+        }
+        if ($_groupe === 'ssh') {
+            return (int) $this->getConfiguration('sshlibre', 0) === 1;
+        }
+        return (int) self::GROUPES[$_groupe][1] === 1;
+    }
+
     public function postSave()
     {
+        /* Une commande d'un groupe décoché est masquée, pas supprimée : son
+           historique et les scénarios qui s'en servent survivent au décochage,
+           et la recocher la fait réapparaître telle quelle. */
         $ordre = 0;
-        $ecran = $this->aEcran();
-        foreach (self::INFOS as $logical => $def) {
-            $cmd = $this->getCmd('info', $logical);
-            if (!$ecran && in_array($logical, self::COMMANDES_ECRAN)) {
-                if (is_object($cmd)) {
-                    $cmd->remove();
-                }
-                continue;
-            }
-            if (!is_object($cmd)) {
-                $cmd = new recalboxCmd();
-                $cmd->setLogicalId($logical);
-                $cmd->setEqLogic_id($this->getId());
-                $cmd->setName(__($def[0], __FILE__));
-                $cmd->setType('info');
-                $cmd->setSubType($def[1]);
-                $cmd->setUnite($def[2]);
-                $cmd->setIsHistorized($def[3]);
-                $cmd->setOrder($ordre);
-                if ($logical == 'image') {
-                    /* Gabarit du plugin : core/template/<version>/cmd.info.string.jaquette.html */
-                    $cmd->setTemplate('dashboard', 'recalbox::jaquette');
-                    $cmd->setTemplate('mobile', 'recalbox::jaquette');
-                    $cmd->setDisplay('showNameOndashboard', 0);
-                    $cmd->setDisplay('showNameOnmobile', 0);
-                }
-                if (in_array($logical, array('systeme_id', 'core', 'chemin_rom', 'uptime'))) {
-                    /* Utiles aux scénarios, encombrants sur un dashboard. */
-                    $cmd->setIsVisible(0);
-                }
-                $cmd->save();
-            }
-            $ordre++;
-        }
-        $libre = (int) $this->getConfiguration('sshlibre', 0) === 1;
-        foreach (self::ACTIONS as $logical => $def) {
-            $cmd = $this->getCmd('action', $logical);
-            if (!$libre && in_array($logical, self::COMMANDES_LIBRES)) {
-                if (is_object($cmd)) {
-                    $cmd->remove();
-                }
-                continue;
-            }
-            if (!$ecran && in_array($logical, self::COMMANDES_ECRAN)) {
-                if (is_object($cmd)) {
-                    $cmd->remove();
-                }
-                continue;
-            }
-            if (!is_object($cmd)) {
-                $cmd = new recalboxCmd();
-                $cmd->setLogicalId($logical);
-                $cmd->setEqLogic_id($this->getId());
-                $cmd->setName(__($def[0], __FILE__));
-                $cmd->setType('action');
-                $cmd->setSubType($def[1]);
-                if ($def[1] == 'slider') {
-                    $cmd->setConfiguration('minValue', 0);
-                    $cmd->setConfiguration('maxValue', 100);
-                }
-                if ($def[3]) {
-                    $cmd->setConfiguration('actionConfirm', 1);
-                }
-                if ($logical == 'commande') {
-                    /* Une commande shell arbitraire n'a rien à faire sur un
-                       dashboard : elle sert aux scénarios. */
-                    $cmd->setIsVisible(0);
-                }
-                $cmd->setOrder($ordre);
-                if ($def[2] !== '') {
-                    $info = $this->getCmd('info', $def[2]);
-                    if (is_object($info)) {
-                        $cmd->setValue($info->getId());
+        foreach (array('info' => self::INFOS, 'action' => self::ACTIONS) as $type => $liste) {
+            foreach ($liste as $logical => $def) {
+                $actif = $this->groupeActif($def[4]);
+                $cmd = $this->getCmd($type, $logical);
+                if (!is_object($cmd)) {
+                    if (!$actif) {
+                        $ordre++;
+                        continue;
                     }
+                    $cmd = $this->creerCommande($type, $logical, $def, $ordre);
                 }
-                $cmd->save();
+                if ($cmd->getIsVisible() != ($actif ? 1 : 0) && !$this->discrete($logical)) {
+                    $cmd->setIsVisible($actif ? 1 : 0);
+                    $cmd->save();
+                }
+                $ordre++;
             }
-            $ordre++;
         }
         self::transmettreParc();
+    }
+
+    /* Ces commandes servent aux scénarios et encombrent un dashboard : elles
+       existent, mais ne s'affichent pas. */
+    private function discrete($_logical)
+    {
+        return in_array($_logical, array('systeme_id', 'core', 'chemin_rom', 'uptime', 'commande'));
+    }
+
+    private function creerCommande($_type, $_logical, $_def, $_ordre)
+    {
+        $cmd = new recalboxCmd();
+        $cmd->setLogicalId($_logical);
+        $cmd->setEqLogic_id($this->getId());
+        $cmd->setName(__($_def[0], __FILE__));
+        $cmd->setType($_type);
+        $cmd->setSubType($_def[1]);
+        $cmd->setOrder($_ordre);
+        if ($this->discrete($_logical)) {
+            $cmd->setIsVisible(0);
+        }
+        if ($_type == 'info') {
+            $cmd->setUnite($_def[2]);
+            $cmd->setIsHistorized($_def[3]);
+            if ($_logical == 'image') {
+                /* Gabarit du plugin : core/template/<version>/cmd.info.string.jaquette.html */
+                $cmd->setTemplate('dashboard', 'recalbox::jaquette');
+                $cmd->setTemplate('mobile', 'recalbox::jaquette');
+                $cmd->setDisplay('showNameOndashboard', 0);
+                $cmd->setDisplay('showNameOnmobile', 0);
+            }
+        } else {
+            if ($_def[1] == 'slider') {
+                $cmd->setConfiguration('minValue', 0);
+                $cmd->setConfiguration('maxValue', 100);
+            }
+            if ($_def[3]) {
+                $cmd->setConfiguration('actionConfirm', 1);
+            }
+            if ($_def[2] !== '') {
+                $info = $this->getCmd('info', $_def[2]);
+                if (is_object($info)) {
+                    $cmd->setValue($info->getId());
+                }
+            }
+        }
+        $cmd->save();
+        return $cmd;
     }
 
     public function preRemove()

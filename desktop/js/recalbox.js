@@ -50,6 +50,18 @@ var recalboxCmdLancer = null;   // id de la commande « Lancer un jeu » de la c
 
 /* Appelé par plugin.template.js une fois l'équipement chargé. */
 function printEqLogic(_eqLogic) {
+  /* Un équipement qui n'a jamais vu ces cases : on affiche les groupes par
+     défaut, et on reprend les deux anciennes options si elles existaient. */
+  var conf = _eqLogic.configuration || {};
+  if (!conf.groupes) {
+    $('.groupeCmd').each(function () {
+      var cle = $(this).attr('data-l3key');
+      var coche = $(this).attr('data-defaut') == '1';
+      if (cle == 'ecran') { coche = conf.ecran == 1; }
+      if (cle == 'ssh') { coche = conf.sshlibre == 1; }
+      $(this).prop('checked', coche);
+    });
+  }
   recalboxCmdLancer = null;
   $.each(_eqLogic.cmds || [], function (i, cmd) {
     if (cmd.logicalId == 'lancer_jeu') { recalboxCmdLancer = cmd.id; }

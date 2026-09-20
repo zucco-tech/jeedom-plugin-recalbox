@@ -1,0 +1,98 @@
+<?php
+/* Éprouve les groupes de commandes sur une installation Jeedom :
+ *
+ *   sudo -u www-data php test_groupes.php
+ *
+ * Crée un équipement jetable, le sauvegarde dans plusieurs configurations,
+ * vérifie ce qui est créé, masqué, réaffiché — puis le supprime.
+ */
+require_once '/var/www/html/core/php/core.inc.php';
+
+function verifie($condition, $texte)
+{
+    echo ($condition ? '  ok   ' : '  RATÉ ') . $texte . "\n";
+    if (!$condition) {
+        $GLOBALS['rates']++;
+    }
+}
+
+$rates = 0;
+$eq = new recalbox();
+$eq->setEqType_name('recalbox');
+$eq->setName('Zz test groupes ' . getmypid());
+$eq->setIsEnable(0);              // pas de connexion : l'adresse est factice
+$eq->setConfiguration('hote', '127.0.0.1');
+$eq->setConfiguration('port', 1);
+$eq->save();
+echo "équipement jetable #" . $eq->getId() . "\n\n";
+
+try {
+    /* 1. Les groupes par défaut */
+    $eq->save();
+    $eq = eqLogic::byId($eq->getId());
+    verifie(is_object($eq->getCmd('info', 'jeu')), 'le jeu en cours est créé');
+    verifie(is_object($eq->getCmd('info', 'temperature')), 'les mesures sont créées');
+    verifie(is_object($eq->getCmd('action', 'arreter')), 'le contrôle est créé');
+    verifie(!is_object($eq->getCmd('action', 'lancer_kodi')), 'Kodi n\'est pas créé par défaut');
+    verifie(!is_object($eq->getCmd('action', 'commande')), 'la commande SSH n\'est pas créée par défaut');
+    verifie(!is_object($eq->getCmd('info', 'luminosite')), 'l\'écran n\'est pas créé par défaut');
+    $visibles = 0;
+    foreach ($eq->getCmd() as $cmd) {
+        if ($cmd->getIsVisible()) {
+            $visibles++;
+        }
+    }
+    echo "  (" . count($eq->getCmd()) . " commandes, dont $visibles visibles)\n\n";
+
+    /* 2. On ajoute Kodi */
+    $eq->setConfiguration('groupes', array('jeu' => 1, 'mesures' => 1, 'controle' => 1,
+        'kodi' => 1, 'ecran' => 0, 'ssh' => 0));
+    $eq->save();
+    $eq = eqLogic::byId($eq->getId());
+    verifie(is_object($eq->getCmd('action', 'lancer_kodi')), 'cocher Kodi crée sa commande');
+
+    /* 3. On retire les mesures */
+    $eq->setConfiguration('groupes', array('jeu' => 1, 'mesures' => 0, 'controle' => 1,
+        'kodi' => 1, 'ecran' => 0, 'ssh' => 0));
+    $eq->save();
+    $eq = eqLogic::byId($eq->getId());
+    $temp = $eq->getCmd('info', 'temperature');
+    verifie(is_object($temp), 'décocher les mesures ne supprime pas la température');
+    verifie(is_object($temp) && !$temp->getIsVisible(), 'la température est masquée');
+    $jeu = $eq->getCmd('info', 'jeu');
+    verifie(is_object($jeu) && $jeu->getIsVisible(), 'le jeu reste affiché');
+
+    /* 4. On les remet */
+    $eq->setConfiguration('groupes', array('jeu' => 1, 'mesures' => 1, 'controle' => 1,
+        'kodi' => 1, 'ecran' => 0, 'ssh' => 0));
+    $eq->save();
+    $eq = eqLogic::byId($eq->getId());
+    $temp = $eq->getCmd('info', 'temperature');
+    verifie(is_object($temp) && $temp->getIsVisible(), 'recocher les mesures les réaffiche');
+    verifie($temp->getId() == $eq->getCmd('info', 'temperature')->getId(),
+        'c\'est la même commande, son historique est intact');
+
+    /* 5. Ce qui doit rester discret */
+    $rom = $eq->getCmd('info', 'chemin_rom');
+    verifie(is_object($rom) && !$rom->getIsVisible(), 'le chemin du jeu reste masqué');
+
+    /* 6. Un équipement d'avant les groupes */
+    $ancien = new recalbox();
+    $ancien->setEqType_name('recalbox');
+    $ancien->setName('Zz ancien ' . getmypid());
+    $ancien->setIsEnable(0);
+    $ancien->setConfiguration('hote', '127.0.0.1');
+    $ancien->setConfiguration('port', 1);
+    $ancien->setConfiguration('ecran', 1);       // l'ancienne case
+    $ancien->setConfiguration('sshlibre', 1);    // l'autre
+    $ancien->save();
+    $ancien = eqLogic::byId($ancien->getId());
+    verifie(is_object($ancien->getCmd('info', 'luminosite')), 'l\'ancienne case « écran » est reprise');
+    verifie(is_object($ancien->getCmd('action', 'commande')), 'l\'ancienne case « SSH » est reprise');
+    $ancien->remove();
+} finally {
+    $eq->remove();
+    echo "\néquipements jetables supprimés\n";
+}
+
+echo $rates ? "\n$rates contrôle(s) en échec\n" : "\nTous les contrôles passent.\n";

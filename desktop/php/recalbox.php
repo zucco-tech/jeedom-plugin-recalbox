@@ -5,6 +5,7 @@ if (!isConnect('admin')) {
 $plugin = plugin::byId('recalbox');
 sendVarToJS('eqType', $plugin->getId());
 sendVarToJS('recalbox_base', recalbox::sousReseauLocal());
+sendVarToJS('recalbox_groupes', recalbox::GROUPES);
 $eqLogics = eqLogic::byType($plugin->getId());
 /* Première visite, aucune console : on cherche tout de suite, plutôt que
    d'attendre que l'utilisateur devine où cliquer. */
@@ -239,19 +240,20 @@ sendVarToJS('recalbox_aucune', count($eqLogics) === 0 ? 1 : 0);
                 </div>
               </div>
               <div class="form-group">
-                <label class="col-sm-4 control-label">{{Commande SSH libre}}
-                  <sup><i class="fas fa-question-circle tooltips" title="{{Ajoute une commande qui exécute sur la console le texte qu'on lui passe. Pratique pour un cas particulier, mais toute personne autorisée à agir sur cet équipement pourra faire exécuter n'importe quoi sur la console.}}"></i></sup>
+                <label class="col-sm-4 control-label">{{Commandes à créer}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Chaque groupe décoché masque ses commandes sans les supprimer : leur historique et les scénarios qui s'en servent restent intacts, et les recocher les fait réapparaître.}}"></i></sup>
                 </label>
-                <div class="col-sm-8" style="padding-top:7px;">
-                  <input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="sshlibre"/>
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="col-sm-4 control-label">{{Écran piloté}}
-                  <sup><i class="fas fa-question-circle tooltips" title="{{Pour une borne ou un boîtier dont l'écran est piloté par le système (rétroéclairage DSI, GPi Case…). Ajoute les commandes de luminosité et d'extinction de l'écran. Sans objet sur une machine branchée en HDMI.}}"></i></sup>
-                </label>
-                <div class="col-sm-8" style="padding-top:7px;">
-                  <input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="ecran"/>
+                <div class="col-sm-8" style="padding-top:5px;">
+                  <?php
+                  foreach (recalbox::GROUPES as $cle => $def) {
+                      echo '<label class="checkbox-inline" style="margin-right:14px;">';
+                      echo '<input type="checkbox" class="eqLogicAttr groupeCmd" data-l1key="configuration" '
+                          . 'data-l2key="groupes" data-l3key="' . $cle . '" data-defaut="' . $def[1] . '"/> '
+                          . '{{' . $def[0] . '}}';
+                      echo '</label>';
+                  }
+                  ?>
+                  <div class="help-block" style="margin-top:4px;">{{« Écran piloté » ne sert que sur une borne dont le système gère le rétroéclairage. « Commande SSH » exécute sur la console ce qu'on lui passe.}}</div>
                 </div>
               </div>
               <div class="form-group">

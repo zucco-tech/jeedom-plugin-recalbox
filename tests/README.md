@@ -22,7 +22,7 @@ de Recalbox et de faux processus de frontend :
 
 ```bash
 cd tests/faux-recalbox && docker build -t faux-recalbox . && docker run -d --name faux-recalbox -p 12222:22 faux-recalbox
-docker exec faux-recalbox sh -c 'cp /bin/sleep /usr/bin/emulationstation; cp /bin/sleep /usr/bin/emulatorlauncher'
+docker exec faux-recalbox sh -c 'cp /bin/sleep /usr/bin/emulationstation'
 ```
 
 Puis :

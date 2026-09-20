@@ -123,6 +123,7 @@ view unchanged.
 | Board | The cabinet's board, recognised by what it exposes: All-in-One, RGB Dual, JAMMA, JVS |
 | Driveable LEDs, Gamepads plugged, Gamepad details, Machine | What the cabinet holds |
 | Power supply | What the Raspberry Pi says about its current: a cabinet's most common failure |
+| Gamepad battery, Battery details | Wireless gamepads' levels; the lowest one, and the detail. Empty when there are none |
 | Network, Update branch | Gigabit Ethernet, Wi-Fi and its SSID; stable, beta or alpha |
 | Systems installed, Games in the library | Counted once an hour |
 | Patron | The flavour of the support key, without the key itself |

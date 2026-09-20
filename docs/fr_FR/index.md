@@ -128,6 +128,7 @@ les fait réapparaître telles quelles.
 | Carte | La carte de la borne, reconnue à ce qu'elle expose : All-in-One, RGB Dual, JAMMA, JVS |
 | LEDs pilotables, Manettes branchées, Détail des manettes, Machine | Ce que la borne a sous le capot |
 | Alimentation | Ce que le Raspberry Pi dit de son courant : la panne la plus courante d'une borne |
+| Batterie des manettes, Détail des batteries | Le niveau des manettes sans fil ; le plus bas, et le détail. Vide s'il n'y en a pas |
 | Réseau, Branche de mise à jour | Ethernet gigabit, Wi-Fi et son SSID ; stable, beta ou alpha |
 | Systèmes installés, Jeux dans la ludothèque | Comptés une fois par heure |
 | Patron | La saveur de la clé de soutien, sans la clé elle-même |
@@ -145,6 +146,7 @@ les fait réapparaître telles quelles.
 | Lancer Kodi | Si Kodi est installé sur la console |
 | Régler le volume | Curseur 0–100, appliqué tout de suite et conservé |
 | Lancer un jeu | Titre = le système, message = le chemin du jeu |
+| Lancer un jeu au hasard | Message vide : sur toute la ludothèque. Message = un système : dedans |
 | Commande SSH | Une commande shell de votre choix, dans le message |
 | Allumer / Éteindre l'écran, Régler la luminosité | Groupe « écran piloté » |
 | Allumer / Éteindre les LEDs, Régler leur luminosité | Groupe « LEDs de la borne » |
@@ -162,6 +164,10 @@ d'un clic.
 Le plugin appelle le lanceur de Recalbox directement, comme le fait
 EmulationStation. Le frontend n'en est pas averti : il reprendra la main quand
 l'émulateur se fermera. Si un jeu tourne déjà, il est arrêté d'abord.
+
+**Lancer un jeu au hasard** ne demande rien : la borne choisit. Un message
+vide tire un système parmi ceux qui ont une ludothèque, puis un jeu dedans ;
+un message qui porte un nom de système (`snes`, `fbneo`…) tire dans celui-là.
 
 # Les LEDs de la borne
 
@@ -282,6 +288,21 @@ prévient quand vous ne regardez pas.
 
 **Lancer le jeu du soir.** Action : `Lancer un jeu`, titre `snes`, message le
 chemin de la ROM — l'onglet Jeux le copie d'un clic.
+
+**La surprise du samedi.** Déclencheur : une heure. Actions : `Allumer` la
+borne, attendre qu'elle réponde, puis `Lancer un jeu au hasard` avec un
+message vide. Personne ne sait ce qui va s'afficher.
+
+**Prévenir d'une manette à plat.** Déclencheur : `Batterie des manettes < 15`.
+Action : une notification avec `Détail des batteries`, qui dit laquelle.
+
+**Surveiller l'alimentation.** Déclencheur : `Alimentation` contient
+`Alerte`. Une borne qui redémarre sans raison est presque toujours une borne
+mal alimentée : le Raspberry Pi le sait, et le dit avant la panne.
+
+**Tenir le compte des parties.** La commande `Durée de la partie` est
+historisée : les statistiques de Jeedom disent combien de temps la borne a
+servi cette semaine, et sur quels jeux.
 
 # Foire aux questions
 

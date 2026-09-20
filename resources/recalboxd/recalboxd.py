@@ -30,6 +30,7 @@ import json
 import logging
 import os
 import queue
+import random
 import re
 import shlex
 import signal
@@ -39,6 +40,8 @@ import sys
 import threading
 import time
 import urllib.request
+
+from xml.sax.saxutils import unescape
 
 import paramiko
 
@@ -271,6 +274,14 @@ echo "manettes=$(ls /dev/input/js* 2>/dev/null | wc -l)"
 echo "capture=$(ls -t /recalbox/share/screenshots/*.png /recalbox/share/screenshots/*.jpg 2>/dev/null | head -1)"
 # Le nom des manettes : « AllInOneP1 », « 8BitDo SN30 Pro »… Le bouton
 # d'alimentation et les prises HDMI sont aussi des entrées : on les écarte.
+# Les manettes sans fil annoncent leur niveau comme une batterie, avec
+# « scope=Device » : c'est ce qui les distingue de la batterie d'un
+# portable, sur les Recalbox installées sur PC.
+for b in /sys/class/power_supply/*; do
+    [ -d "$b" ] || continue
+    [ "$(cat "$b/scope" 2>/dev/null)" = "Device" ] || continue
+    echo "batterie=$(basename "$b")|$(cat "$b/capacity" 2>/dev/null)|$(cat "$b/status" 2>/dev/null)|$(cat "$b/model_name" 2>/dev/null)"
+done
 echo "manettes_noms=$(grep -E '^N: Name' /proc/bus/input/devices 2>/dev/null | cut -d'"' -f2 | grep -viE 'hdmi|pwr_button|power button|headset|gpio' | tr '\n' '|')"
 # L'alimentation du Pi. Le bit 0 dit « sous-tension maintenant », le bit 1
 # « bridé par la chaleur », et les bits 16-17 gardent la trace des
@@ -522,6 +533,34 @@ def etat_alimentation(brut):
     return 'Correcte'
 
 
+def etat_batteries(lignes):
+    """Ce que disent les manettes sans fil de leur niveau.
+
+    Une ligne par batterie : nom|niveau|état|modèle. On retient le plus bas
+    — c'est celui-là qui coupera la partie — et on nomme les manettes en
+    peine, s'il y en a.
+    """
+    niveaux = []
+    for ligne in lignes:
+        morceaux = (ligne or '').split('|')
+        if len(morceaux) < 2:
+            continue
+        niveau = nombre(morceaux[1])
+        if niveau is None:
+            continue
+        nom = (morceaux[3] if len(morceaux) > 3 else '').strip() or morceaux[0].strip()
+        charge = (morceaux[2] if len(morceaux) > 2 else '').strip().lower() == 'charging'
+        niveaux.append((int(niveau), nom, charge))
+    if not niveaux:
+        # Pas de manette sans fil : la commande reste vide, ce qui se
+        # comprend mieux qu'un zéro.
+        return {}
+    niveaux.sort()
+    detail = ', '.join('%s %d %%%s' % (nom, niveau, ' (en charge)' if charge else '')
+                       for niveau, nom, charge in niveaux)
+    return {'manettes_batterie': niveaux[0][0], 'manettes_batterie_detail': detail}
+
+
 def lire_genre(brut):
     """Le genre du jeu, débarrassé de ses redites.
 
@@ -633,13 +672,23 @@ def absolu(chemin, systeme, racine=None):
     return '%s/%s/%s' % (racine or CHEMIN_ROMS, systeme, chemin)
 
 
+# Ce qui peut revenir plusieurs fois dans un relevé, et se range en liste :
+# une console peut avoir plusieurs manettes sans fil.
+CLES_MULTIPLES = {'batterie': 'batteries'}
+
+
 def lire_collecte(sortie):
     """Les lignes clé=valeur du relevé, en dictionnaire."""
     brut = {}
     for ligne in sortie.splitlines():
-        if '=' in ligne:
-            cle, _, valeur = ligne.partition('=')
-            brut[cle.strip()] = valeur.strip()
+        if '=' not in ligne:
+            continue
+        cle, _, valeur = ligne.partition('=')
+        cle, valeur = cle.strip(), valeur.strip()
+        if cle in CLES_MULTIPLES:
+            brut.setdefault(CLES_MULTIPLES[cle], []).append(valeur)
+        else:
+            brut[cle] = valeur
     return brut
 
 
@@ -842,6 +891,22 @@ def ordre_leds_clignoter(fois=3):
     pièce. Les LEDs retrouvent ensuite l'état où on les a prises."""
     fois = max(1, min(10, int(fois or 3)))
     return ORDRE_LEDS_CLIGNOTER % {'leds': LEDS, 'n': fois}
+
+
+def chemins_gamelist(contenu):
+    """Les chemins de ROMs d'un gamelist, tels qu'on peut les tirer au sort.
+
+    On ne garde que les fichiers : un gamelist décrit aussi ses dossiers,
+    et lancer un dossier ne mène nulle part. Les noms de jeux passent par
+    le XML — « Astérix & Obélix » s'y écrit avec une entité.
+    """
+    chemins = []
+    for brut in re.findall(r'<path>(.*?)</path>', contenu or '', re.S):
+        chemin = unescape(brut).strip()
+        if not chemin or '.' not in os.path.basename(chemin):
+            continue
+        chemins.append(chemin)
+    return chemins
 
 
 def ordre_lancer_jeu(systeme, rom, racine=None):
@@ -1215,6 +1280,8 @@ class Console:
             if nombre_lu is not None:
                 valeurs[cle] = int(nombre_lu)
 
+        valeurs.update(etat_batteries(brut.get('batteries') or []))
+
         if brut.get('capture') is not None:
             valeurs['capture'] = brut['capture'].strip()
 
@@ -1364,6 +1431,34 @@ class Console:
             self.precedent[logical] = valeur
             a_envoyer[logical] = valeur
         self.jeedom.signaler(self.eq_id, a_envoyer)
+
+    def _tirer_un_jeu(self, systeme=''):
+        """Un jeu au hasard, sur un système donné ou sur toute la ludothèque.
+
+        Le tirage se fait ici et non sur la console : le shell de Recalbox
+        n'a pas toujours de quoi tirer au sort, et rapatrier la liste des
+        chemins d'un système coûte moins qu'il n'y paraît.
+        """
+        systeme = (systeme or '').strip().strip('/')
+        if '/' in systeme or '..' in systeme:
+            raise RuntimeError('système invalide')
+        if systeme:
+            liste = '%s/%s/gamelist.xml' % (self.roms, systeme)
+        else:
+            code, sortie = self.executer_shell(
+                'ls -1 %s/*/gamelist.xml 2>/dev/null' % shlex.quote(self.roms), timeout=30)
+            listes = [l.strip() for l in sortie.splitlines() if l.strip().endswith('.xml')]
+            if not listes:
+                raise RuntimeError('aucune ludothèque trouvée sur la console')
+            liste = random.choice(listes)
+            systeme = liste.split('/')[-2]
+
+        code, sortie = self.executer_shell(
+            "grep -o '<path>[^<]*</path>' %s 2>/dev/null" % shlex.quote(liste), timeout=30)
+        chemins = chemins_gamelist(sortie)
+        if not chemins:
+            raise RuntimeError('aucun jeu dans %s' % systeme)
+        return systeme, absolu(random.choice(chemins), systeme, self.roms)
 
     # -- le chronomètre ----------------------------------------------------
 
@@ -1650,6 +1745,9 @@ class Console:
             commande = ordre_leds_clignoter(3)
         elif action in ('ecran_on', 'ecran_off'):
             commande = ordre_ecran(action == 'ecran_on')
+        elif action == 'jeu_hasard':
+            systeme, rom = self._tirer_un_jeu((valeur or {}).get('message', ''))
+            commande = ordre_lancer_jeu(systeme, rom, self.roms)
         elif action == 'lancer_jeu':
             titre, message = (valeur or {}).get('title', ''), (valeur or {}).get('message', '')
             commande = ordre_lancer_jeu(titre.strip(), message.strip(), self.roms)

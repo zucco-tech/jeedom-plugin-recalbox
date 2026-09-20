@@ -16,10 +16,25 @@ class Recepteur(BaseHTTPRequestHandler):
 
 threading.Thread(target=HTTPServer(('0.0.0.0', HTTP), Recepteur).serve_forever, daemon=True).start()
 
+# Un lanceur de jeux qui note ce qu'on lui demande, et qui dure le temps
+# qu'on le voie tourner. Le vrai fait pareil, en plus long.
+# Un lanceur laissé par un essai précédent tourne peut-être encore, et on ne
+# réécrit pas un fichier en cours d'exécution. Ce pkill voyage seul : la
+# classe de caractères l'empêche de se reconnaître, mais le nom écrit en
+# clair ailleurs sur la même ligne le ferait tuer son propre shell.
+subprocess.run(['docker', 'exec', 'faux-recalbox', 'sh', '-c',
+                "pkill -f '[e]mulatorlauncher'; exit 0"], check=True)
+subprocess.run(['docker', 'exec', '-i', 'faux-recalbox', 'sh', '-c',
+                'rm -f /usr/bin/emulatorlauncher; cat > /usr/bin/emulatorlauncher; '
+                'chmod +x /usr/bin/emulatorlauncher'],
+               input='#!/bin/sh\necho "$@" > /tmp/jeedom-recalbox-args.log\nsleep 300\n',
+               text=True, check=True)
+
 # la fausse console garde l'état d'un essai précédent : on la remet à neuf
 subprocess.run(['docker', 'exec', 'faux-recalbox', 'sh', '-c',
     "printf 'audio.volume=75\\naudio.bgmusic=1\\n' > /recalbox/share/system/recalbox.conf; "
-    'rm -f /recalbox/share/userscripts/* /tmp/jeedom-recalbox-lancement.log; '
+    'rm -f /recalbox/share/userscripts/* /tmp/jeedom-recalbox-lancement.log '
+    '/tmp/jeedom-recalbox-args.log; '
     "printf 'System=Super Nintendo\\nSystemId=snes\\nGame=Super Mario World\\n"
     "GamePath=/recalbox/share/roms/snes/smw.smc\\n"
     "ImagePath=/recalbox/share/roms/snes/media/smw.png\\n"
@@ -158,9 +173,9 @@ r = ordre({'action': 'executer', 'eqId': 3, 'ordre': 'lancer_jeu',
 assert r['ok'], r
 time.sleep(1)
 trace = subprocess.run(['docker', 'exec', 'faux-recalbox', 'cat',
-                        '/tmp/jeedom-recalbox-lancement.log'], capture_output=True, text=True).stdout
-assert '-system' in trace or 'snes' in trace or trace.strip() != '', trace
-print('lancement d\'un jeu    : ok (le lanceur a été appelé)')
+                        '/tmp/jeedom-recalbox-args.log'], capture_output=True, text=True).stdout
+assert '-system snes' in trace and 'smw.smc' in trace, trace
+print('lancement d\'un jeu    : ok (%s)' % trace.strip())
 
 r = ordre({'action': 'executer', 'eqId': 3, 'ordre': 'lancer_jeu',
            'valeur': {'title': 'snes', 'message': 'snes/absent.smc'}})
@@ -176,6 +191,23 @@ r = ordre({'action': 'executer', 'eqId': 3, 'ordre': 'commande',
            'valeur': {'message': 'echo bonjour; hostname'}})
 assert r['ok'] and 'bonjour' in r['resultat'], r
 print('commande libre         : ok')
+
+# un jeu au hasard : la console n'a qu'un système et deux jeux, le tirage
+# doit tomber sur l'un des deux et le lanceur être appelé
+subprocess.run(['docker', 'exec', 'faux-recalbox', 'sh', '-c',
+    'rm -f /tmp/jeedom-recalbox-args.log; exit 0'], check=True)
+r = ordre({'action': 'executer', 'eqId': 3, 'ordre': 'jeu_hasard', 'valeur': {'message': ''}})
+assert r['ok'], r
+time.sleep(1)
+trace = subprocess.run(['docker', 'exec', 'faux-recalbox', 'sh', '-c',
+    'cat /tmp/jeedom-recalbox-args.log 2>/dev/null'],
+    capture_output=True, text=True).stdout
+assert '-system snes' in trace and ('smw.smc' in trace or 'zelda' in trace), trace
+print('jeu au hasard          : ok (%s)' % trace.strip().split('-rom ')[-1])
+
+r = ordre({'action': 'executer', 'eqId': 3, 'ordre': 'jeu_hasard', 'valeur': {'message': 'megadrive'}})
+assert not r['ok'] and 'aucun jeu' in r['erreur'], r
+print('hasard, système vide : ok (%s)' % r['erreur'])
 
 # un événement du frontend, comme le relais l'enverrait : le frontend a
 # d'abord réécrit son fichier d'état et fermé l'émulateur, puis publié

@@ -47,6 +47,25 @@ porte tout l'état du jeu : un événement suffit, sans aller relire
 `/tmp/es_state.inf`. `Recalbox/WebAPI/SystemInfo` donne température et charge,
 dont on retient une mesure toutes les quinze secondes.
 
+### Un jeu au hasard — fait
+
+Une action `jeu_hasard` : elle tire un système parmi ceux qui ont une
+gamelist, puis un jeu dans celle-là, et le lance. Avec un système en
+paramètre, elle tire dedans. Le tirage se fait côté Jeedom — le shell de
+Recalbox n'a pas toujours de quoi tirer au sort.
+
+### Le niveau des manettes sans fil — fait, non vérifié en réel
+
+Les manettes sans fil s'annoncent dans `/sys/class/power_supply` avec
+`scope=Device` — ce qui les distingue de la batterie d'un portable, sur les
+Recalbox installées sur PC. Le plugin retient le niveau le plus bas, et
+nomme chaque manette dans une commande de détail.
+
+**Non vérifié sur une vraie manette** : la borne d'essai est entièrement
+filaire, `/sys/class/power_supply` y est vide et aucun appairage Bluetooth
+n'y figure. Le comportement à vide, lui, est éprouvé : la commande reste
+vide plutôt que d'afficher un zéro trompeur.
+
 ### La musique en cours — fait
 
 Le cache de la playlist nomme ses fichiers d'après le `md5` que la liste
@@ -122,15 +141,23 @@ clé, jamais en bloc.
 
 ### Le netplay
 
-`global.netplay.active=1`, un pseudo, un port, un lobby : savoir qu'une
-partie en réseau est en cours, et avec qui, est une information de
-présence comme une autre.
+Écarté pour l'instant, faute de pouvoir le vérifier. `global.netplay.active`
+vaut 1 en permanence sur la borne d'essai, alors qu'aucune partie n'est en
+cours : cette clé dit que la fonction est activée, pas qu'on joue. Le port
+`5543` écoute lui aussi en permanence.
+
+La seule détection qui tiendrait : croiser le PID de RetroArch avec ses
+sockets dans `/proc/<pid>/net/tcp`, et ne retenir qu'une connexion établie
+hors de la machine. RetroAchievements ouvre lui aussi des connexions, ce qui
+demanderait de filtrer sur le port. À écrire le jour où une vraie partie en
+réseau pourra servir de témoin.
 
 ### Le Bluetooth
 
-`hci0` est là, `controllers.bluetooth.enabled` dit s'il sert. Lister les
-manettes appairées, et leur niveau de batterie quand le pilote le
-remonte.
+`hci0` est là, `controllers.bluetooth.enabled` dit s'il sert. Le niveau de
+batterie est fait ; reste la liste des manettes appairées, que
+`/var/lib/bluetooth/<carte>/<adresse>/info` donnerait. Vide sur la borne
+d'essai, donc rien à éprouver pour l'instant.
 
 ---
 

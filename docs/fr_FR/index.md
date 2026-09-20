@@ -116,6 +116,8 @@ les fait réapparaître telles quelles.
 | Jeu, Système, Émulateur, Core, Chemin du jeu | Ce qui est lancé ou sélectionné |
 | Jaquette | La boîte du jeu, affichée sur le dashboard |
 | Développeur, Éditeur, Genre, Région, Nombre de joueurs, Favori | Ce que le frontend dit du jeu |
+| Jeu de la partie | Le jeu auquel on joue **vraiment**, figé sur la dernière partie. « Jeu » suit la sélection, qui défile toute seule dans les menus |
+| Description du jeu | Le synopsis, lu dans le gamelist au début de la partie ; il s'affiche au survol de la boîte sur la tuile |
 | Clip du jeu | Le chemin de la vidéo d'aperçu sur la console ; le plugin ne la rapatrie pas |
 | Dernière capture d'écran | Le chemin de la dernière capture, dans `/recalbox/share/screenshots` |
 | Dernier événement | Le dernier événement du frontend (`rungame`, `endgame`, `sleep`…) |
@@ -332,6 +334,12 @@ mal alimentée : le Raspberry Pi le sait, et le dit avant la panne.
 **Suivre un challenge.** Déclencheur : `Rang au challenge` change. Action :
 une notification avec `Résumé du challenge`. La commande est historisée : on
 voit sa progression sur la durée du challenge.
+
+**Annoncer la partie.** Déclencheur : `Jeu de la partie` change. Action :
+une notification avec `Description du jeu`. Contrairement à `Jeu`, cette
+commande ne bouge pas quand quelqu'un fait défiler les menus : elle ne
+change qu'au lancement d'une vraie partie, et une démonstration n'en est pas
+une.
 
 **Tenir le compte des parties.** La commande `Durée de la partie` est
 historisée : les statistiques de Jeedom disent combien de temps la borne a

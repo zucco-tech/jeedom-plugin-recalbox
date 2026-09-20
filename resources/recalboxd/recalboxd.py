@@ -248,6 +248,38 @@ __JEEDOM_PY
 '''
 
 
+# La description d'un jeu ne vit que dans le gamelist de son système, et
+# ces fichiers se comptent en méga-octets sur les grosses ludothèques : on
+# s'arrête au jeu trouvé plutôt que de tout charger, et on ne demande la
+# fiche qu'au début d'une vraie partie.
+FICHE = r'''
+python3 - <<'__JEEDOM_PY'
+import os
+import xml.etree.ElementTree as ET
+
+rom = os.environ.get('JEEDOM_ROM') or ''
+liste = os.environ.get('JEEDOM_LISTE') or ''
+cherche = os.path.basename(rom)
+if not cherche or not os.path.exists(liste):
+    raise SystemExit(0)
+
+try:
+    for _, jeu in ET.iterparse(liste):
+        if jeu.tag != 'game':
+            continue
+        chemin = (jeu.findtext('path') or '').strip()
+        if os.path.basename(chemin) != cherche:
+            jeu.clear()
+            continue
+        texte = ' '.join((jeu.findtext('desc') or '').split())
+        print(texte[:600])
+        break
+except Exception:
+    pass
+__JEEDOM_PY
+'''
+
+
 COLLECTE = r'''
 PS=$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' '\n' | grep -v __jeedom)
 __jeedom_presence() { echo "$PS" | grep -c "$1" ; }
@@ -1565,6 +1597,29 @@ class Console:
 
     # -- le chronomètre ----------------------------------------------------
 
+    def _fiche_du_jeu(self, etat_es):
+        """La description du jeu qui démarre, lue dans son gamelist.
+
+        Une démonstration n'est pas une partie, et le frontend qui fait
+        défiler ses clips change de jeu toutes les trente secondes : on ne
+        va chercher la fiche qu'au début d'une vraie partie.
+        """
+        rom = (etat_es.get('GamePath') or '').strip()
+        systeme = (etat_es.get('SystemId') or '').strip()
+        if not rom or not systeme or '/' in systeme:
+            return {}
+        liste = '%s/%s/gamelist.xml' % (self.roms, systeme)
+        # Par l'environnement, et non recopiés dans le code : un titre de
+        # jeu porte des apostrophes, des parenthèses et des esperluettes.
+        commande = 'export JEEDOM_ROM=%s JEEDOM_LISTE=%s\n%s' % (
+            shlex.quote(rom), shlex.quote(liste), FICHE)
+        try:
+            code, sortie = self.executer_shell(commande, timeout=60)
+        except Exception as exc:
+            log.debug('%s : fiche du jeu — %s', self.etiquette, exc)
+            return {}
+        return {'jeu_description': ' '.join(sortie.split())[:600]}
+
     def _chronometre(self, nom):
         """Ce que l'événement apprend sur la durée de la partie.
 
@@ -1585,6 +1640,19 @@ class Console:
             # quitté aussitôt : la compter fausserait les moyennes.
             return {'duree_partie': minutes} if minutes >= 0.5 else {}
         return {}
+
+    def _partie_commencee(self, etat_es):
+        """Ce qu'un début de partie apprend, au-delà du chronomètre.
+
+        « Jeu » suit la sélection : dans les menus, il change à chaque clip
+        que le frontend fait défiler. « Jeu de la partie » ne bouge que
+        lorsqu'on joue pour de bon, et reste ensuite sur la dernière partie
+        — c'est celui qu'on veut voir dans un historique ou une
+        notification. Une démonstration n'en est pas une.
+        """
+        valeurs = {'jeu_partie': (etat_es.get('Game') or '').strip()}
+        valeurs.update(self._fiche_du_jeu(etat_es))
+        return valeurs
 
     # -- le bus de la console ----------------------------------------------
 
@@ -1646,6 +1714,8 @@ class Console:
             valeurs[cle] = traduit.get(cle, '')
         valeurs.update(ETATS_ANNONCES.get(nom, {}))
         valeurs.update(self._chronometre(nom))
+        if nom == 'rungame':
+            valeurs.update(self._partie_commencee(etat_es))
         self._changer(valeurs)
         self.reveil.set()
 
@@ -1797,6 +1867,8 @@ class Console:
                 valeurs[cle] = traduit.get(cle, '')
         valeurs.update(ETATS_ANNONCES.get(nom, {}))
         valeurs.update(self._chronometre(nom))
+        if nom == 'rungame':
+            valeurs.update(self._partie_commencee(etat_es))
         self._changer(valeurs)
         # Températures et charge suivent le jeu qui démarre : on ne les laisse
         # pas vieillir jusqu'au relevé suivant.

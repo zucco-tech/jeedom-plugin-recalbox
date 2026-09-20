@@ -111,6 +111,8 @@ view unchanged.
 | Game, System, Emulator, Core, Game path | What is running or selected |
 | Box art | The game's box, shown on the dashboard |
 | Developer, Publisher, Genre, Region, Number of players, Favourite | What the frontend says about the game |
+| Game being played | The game actually **played**, frozen on the last session. "Game" follows the selection, which scrolls by itself in the menus |
+| Game description | The synopsis, read from the gamelist when the session starts; it shows on hover over the box art |
 | Game clip | The path of the preview video on the console; the plugin does not fetch it |
 | Latest screenshot | The path of the latest screenshot, in `/recalbox/share/screenshots` |
 | Last event | The frontend's last event (`rungame`, `endgame`, `sleep`…) |

@@ -10,6 +10,8 @@
 - The game in detail: developer, publisher, genre, region, number of players,
   favourite — and the box art rather than the screenshot.
 - The Raspberry Pi's power supply, flagged on the tile when it weakens.
+- The game actually being played, distinct from the one hovered in the
+  menus, and the game description read from its gamelist.
 - Recalbox challenges: the running one, time left, our rank and the podium,
   read from share/system/challenges. They replace the "challenge of the
   month", which read a stale configuration key.

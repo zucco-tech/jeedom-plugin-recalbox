@@ -10,6 +10,8 @@
 - Le jeu en détail : développeur, éditeur, genre, région, nombre de joueurs,
   favori — et la jaquette de boîte plutôt que la capture d'écran.
 - L'alimentation du Raspberry Pi, signalée sur la tuile quand elle faiblit.
+- Le jeu de la partie en cours, distinct du jeu survolé dans les menus, et
+  la description du jeu lue dans son gamelist.
 - Les challenges Recalbox : celui qui court, le temps restant, notre rang et
   le podium, lus dans share/system/challenges. Ils remplacent le « défi du
   mois », qui lisait une clé de configuration périmée.

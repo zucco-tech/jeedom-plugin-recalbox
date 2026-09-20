@@ -221,6 +221,9 @@
           el('jeu').text(v.jeu);
           el('emulateur').text([v.emulateur, v.core].filter(Boolean).join(' · '));
           var jaquette = el('jaquette');
+          /* La description tient rarement sur une tuile : elle se lit au
+             survol de la boîte, là où on la cherche. */
+          jaquette.attr('title', [v.jeu, v.jeu_description].filter(Boolean).join(' — '));
           if (v.image) {
             jaquette.removeClass('rb-cache')
                     .attr('src', 'plugins/recalbox/core/php/recalbox.image.php?eqId=' + eqId

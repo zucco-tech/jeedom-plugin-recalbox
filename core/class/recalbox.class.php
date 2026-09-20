@@ -70,6 +70,8 @@ class recalbox extends eqLogic
         'jeu_region'        => array('Région du jeu', 'string', '', 0, 'jeu'),
         'jeu_joueurs'       => array('Nombre de joueurs', 'numeric', '', 0, 'jeu'),
         'jeu_favori'        => array('Jeu en favori', 'binary', '', 0, 'jeu'),
+        'jeu_partie'        => array('Jeu de la partie', 'string', '', 0, 'jeu'),
+        'jeu_description'   => array('Description du jeu', 'string', '', 0, 'jeu'),
         'jeu_video'         => array('Clip du jeu', 'string', '', 0, 'jeu'),
         'capture'           => array('Dernière capture d\'écran', 'string', '', 0, 'jeu'),
         'dernier_evenement' => array('Dernier événement', 'string', '', 0, 'jeu'),
@@ -1521,7 +1523,7 @@ class recalbox extends eqLogic
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
         'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre',
         'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise', 'leds_couleurs',
-        'musique_titre', 'jeu_genre', 'jeu_joueurs', 'alimentation',
+        'musique_titre', 'jeu_genre', 'jeu_joueurs', 'jeu_description', 'alimentation',
         'challenge_nom', 'challenge_restant', 'challenge_resume', 'challenge_top');
 
     /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */

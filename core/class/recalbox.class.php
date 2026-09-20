@@ -84,6 +84,7 @@ class recalbox extends eqLogic
         'modele'            => array('Machine', 'string', '', 0, 'materiel'),
         'patron'            => array('Patron', 'string', '', 0, 'materiel'),
         'leds_luminosite'   => array('Luminosité des LEDs', 'numeric', '%', 0, 'leds'),
+        'leds_couleurs'     => array('Couleurs des touches', 'string', '', 0, 'leds'),
         'ra_pseudo'         => array('Joueur RetroAchievements', 'string', '', 0, 'defis'),
         'ra_actif'          => array('Défis activés', 'binary', '', 0, 'defis'),
         'ra_hardcore'       => array('Mode hardcore', 'binary', '', 0, 'defis'),
@@ -1025,9 +1026,9 @@ class recalbox extends eqLogic
         if ($octets === false || $octets === '') {
             return '';
         }
-        /* Le dossier temporaire ne doit pas grossir sans fin, mais la tuile
-           affiche aussi les favoris : on garde les douze dernières images de
-           cette console, et on jette les plus vieilles. */
+        /* Le dossier temporaire ne doit pas grossir sans fin : on garde les
+           douze dernières images de cette console, et on jette les plus
+           vieilles. */
         $anciennes = glob($dossier . '/img_' . $_eqLogic->getId() . '_*');
         if (count($anciennes) > 12) {
             usort($anciennes, function ($a, $b) {
@@ -1097,13 +1098,10 @@ class recalbox extends eqLogic
            de la redimensionner ensuite. */
         if ($this->getDisplay('height', '') === '') {
             $hauteur = 222;
-            foreach (array('materiel' => 19, 'leds' => 28, 'defis' => 19) as $groupe => $place) {
+            foreach (array('materiel' => 19, 'leds' => 50, 'defis' => 19) as $groupe => $place) {
                 if ($this->groupeActif($groupe)) {
                     $hauteur += $place;
                 }
-            }
-            if (count((array) $this->getConfiguration('favoris', array())) > 0) {
-                $hauteur += 76;
             }
             $this->setDisplay('width', '320px');
             $this->setDisplay('height', $hauteur . 'px');
@@ -1308,60 +1306,13 @@ class recalbox extends eqLogic
     }
 
     // ----------------------------------------------------------------
-    // Les jeux favoris
-    // ----------------------------------------------------------------
-
-    const FAVORIS_MAX = 4;
-
-    /**
-     * Ajoute ou retire un jeu des favoris de la console, et renvoie la liste.
-     *
-     * Ce sont eux qui garnissent le bas de la tuile : quatre vignettes, un
-     * clic pour lancer. Au-delà, elles deviendraient des timbres-poste.
-     */
-    public static function favoris($_id, $_jeu, $_sens = 'ajouter')
-    {
-        $eqLogic = eqLogic::byId((int) $_id);
-        if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'recalbox') {
-            throw new Exception(__('Console inconnue', __FILE__));
-        }
-        $liste = $eqLogic->getConfiguration('favoris', array());
-        if (!is_array($liste)) {
-            $liste = array();
-        }
-        $chemin = trim((string) ($_jeu['chemin'] ?? ''));
-        if ($chemin === '') {
-            throw new Exception(__('Jeu sans chemin', __FILE__));
-        }
-        /* Un même jeu ne s'ajoute pas deux fois, et retirer se fait par le
-           même chemin. */
-        $liste = array_values(array_filter($liste, function ($favori) use ($chemin) {
-            return ($favori['chemin'] ?? '') !== $chemin;
-        }));
-        if ($_sens !== 'retirer') {
-            array_unshift($liste, array(
-                'nom' => trim((string) ($_jeu['nom'] ?? basename($chemin))),
-                'systeme' => trim((string) ($_jeu['systeme'] ?? '')),
-                'chemin' => $chemin,
-                'image' => trim((string) ($_jeu['image'] ?? '')),
-            ));
-            $liste = array_slice($liste, 0, self::FAVORIS_MAX);
-        }
-        $eqLogic->setConfiguration('favoris', $liste);
-        $eqLogic->save();
-        $eqLogic->emptyCacheWidget();
-        $eqLogic->refreshWidget();
-        return $liste;
-    }
-
-    // ----------------------------------------------------------------
     // La tuile du dashboard
     // ----------------------------------------------------------------
 
     /* Ce que la tuile affiche et suit en direct. */
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
         'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre',
-        'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise');
+        'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise', 'leds_couleurs');
 
     /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */
     const TUILE_ACTIONS = array('quitter_jeu', 'redemarrer_frontend', 'lancer_kodi', 'arreter',
@@ -1467,25 +1418,6 @@ class recalbox extends eqLogic
             $ids[$logical] = (is_object($cmd) && $cmd->getIsVisible()) ? (string) $cmd->getId() : '';
         }
         $rafraichir = $this->getCmd('action', 'rafraichir');
-
-        /* Les favoris, avec de quoi afficher leur vignette. */
-        $favoris = array();
-        foreach ((array) $this->getConfiguration('favoris', array()) as $favori) {
-            if (empty($favori['chemin'])) {
-                continue;
-            }
-            $favoris[] = array(
-                'nom' => (string) ($favori['nom'] ?? ''),
-                'systeme' => (string) ($favori['systeme'] ?? ''),
-                'chemin' => (string) ($favori['chemin'] ?? ''),
-                'image' => (string) ($favori['image'] ?? ''),
-            );
-        }
-        $replace['#rb_favoris#'] = json_encode($favoris, JSON_HEX_TAG | JSON_HEX_APOS
-            | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
-        $lancer = $this->getCmd('action', 'lancer_jeu');
-        $replace['#lancer_id#'] = (is_object($lancer) && $lancer->getIsVisible())
-            ? $lancer->getId() : '';
 
         foreach (array('temperature', 'cpu') as $logical) {
             $replace['#courbe_' . $logical . '#'] = $this->courbe($logical);

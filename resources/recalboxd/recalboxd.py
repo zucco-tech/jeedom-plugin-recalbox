@@ -188,6 +188,9 @@ LEDS=$(ls /sys/class/leds 2>/dev/null | grep -c '^aio_')
 [ -z "$CARTE" ] && ls /dev/ 2>/dev/null | grep -qi jvs && CARTE="JVS"
 echo "carte=$CARTE"
 echo "leds_luminosite=$(cat /sys/class/leds/aio_p1_b1_1/brightness 2>/dev/null)"
+# Toutes les LEDs d'un coup : un seul grep plutôt que trois lectures
+# par bouton, et les retours à la ligne aplatis pour tenir sur une ligne.
+echo "leds_etat=$(grep -H '' /sys/class/leds/aio_*/brightness /sys/class/leds/aio_*/multi_intensity 2>/dev/null | tr '\n' ';')"
 # Le compte RetroAchievements de la console. Son mot de passe reste
 # chez elle : le plugin n'en a pas besoin et ne le lit pas.
 echo "ra_actif=$(grep -E '^[ ]*global\.retroachievements[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
@@ -202,6 +205,54 @@ echo "patron=$(grep -oE 'PATRON-FLAVOR-[A-Z0-9-]+' @CONF@ 2>/dev/null | head -1 
 echo "musique_volume=$(grep -E '^[ ]*audio\.music\.volume[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
 echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 '''.replace('@CONF@', CONF_RECALBOX)
+
+
+def couleurs_leds(brut):
+    """
+    La couleur de chaque touche, telle qu'elle éclaire vraiment.
+
+    Une LED de la carte porte sa teinte dans multi_intensity et son allumage
+    dans brightness : une belle couleur à luminosité zéro reste éteinte. On
+    multiplie donc l'une par l'autre.
+
+    Les boutons portent deux LEDs, de même couleur : on n'en garde qu'une.
+    """
+    lignes = {}
+    for entree in (brut or '').split(';'):
+        chemin, _, valeur = entree.partition(':')
+        if not chemin.startswith('/sys/class/leds/'):
+            continue
+        morceaux = chemin[len('/sys/class/leds/'):].split('/')
+        if len(morceaux) != 2:
+            continue
+        lignes.setdefault(morceaux[0], {})[morceaux[1]] = valeur.strip()
+
+    def couleur(nom):
+        led = lignes.get(nom)
+        if not led:
+            return None
+        try:
+            lumiere = int(led.get('brightness', '0')) / 255.0
+            rvb = [int(c) for c in led.get('multi_intensity', '').split()]
+        except ValueError:
+            return None
+        if len(rvb) != 3:
+            return None
+        return '#%02x%02x%02x' % tuple(max(0, min(255, int(c * lumiere))) for c in rvb)
+
+    touches = {}
+    for joueur in ('1', '2'):
+        rangee = []
+        for bouton in ('b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'select', 'start'):
+            trouvee = couleur('aio_p%s_%s_1' % (joueur, bouton))
+            if trouvee is not None:
+                rangee.append(trouvee)
+        if rangee:
+            touches['p' + joueur] = rangee
+    hotkey = couleur('aio_hotkey_1')
+    if hotkey is not None:
+        touches['hk'] = hotkey
+    return touches
 
 
 def absolu(chemin, systeme):
@@ -508,6 +559,15 @@ class Console:
         return (self.hote, self.port, self.utilisateur, self.motdepasse, self.cle,
                 self.intervalle, self.relais_voulu, self.jeton, self.nom)
 
+    def tout_redire(self):
+        """Oublie ce qu'on a déjà envoyé, pour tout renvoyer au prochain relevé.
+
+        Jeedom vient de sauvegarder l'équipement : il peut avoir de nouvelles
+        commandes, qui attendraient sans cela qu'une valeur change pour être
+        renseignées — une couleur de touche stable n'arriverait jamais."""
+        self.precedent = {}
+        self.reveil.set()
+
     def arreter(self):
         self.fin.set()
         self.reveil.set()
@@ -724,6 +784,10 @@ class Console:
             valeurs['ra_actif'] = 1 if brut['ra_actif'] in ('1', 'true', 'True') else 0
         if brut.get('ra_hardcore') is not None:
             valeurs['ra_hardcore'] = 1 if brut['ra_hardcore'] in ('1', 'true', 'True') else 0
+
+        touches = couleurs_leds(brut.get('leds_etat'))
+        if touches:
+            valeurs['leds_couleurs'] = json.dumps(touches, separators=(',', ':'))
 
         leds_lum = nombre(brut.get('leds_luminosite'))
         if leds_lum is not None:
@@ -955,6 +1019,7 @@ class Parc:
                 # On ne rouvre une connexion que si un réglage qui compte a
                 # changé : sauver un équipement ne doit pas couper sa console.
                 if eq_id in voulues and console.signature() == signature_de(voulues[eq_id]):
+                    console.tout_redire()
                     continue
                 console.arreter()
                 del self.consoles[eq_id]

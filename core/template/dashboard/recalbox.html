@@ -32,7 +32,6 @@
     </div>
     <div class="rb-doux rb-repos" data-rb="bloc_message"></div>
 
-    <div class="rb-favoris" data-rb="bloc_favoris"></div>
     <div class="rb-ligne-info" data-rb="bloc_defis">
       <span class="rb-doux">{{Défis}}</span>
       <b data-rb="ra_points"></b>
@@ -42,6 +41,7 @@
       <span class="rb-doux" data-rb="carte"></span>
       <span class="rb-doux" data-rb="manettes"></span>
     </div>
+    <div class="rb-touches" data-rb="bloc_touches"></div>
     <div class="rb-actions" data-rb="bloc_leds">
       <a class="btn btn-xs btn-default" data-rb="bouton_leds_on"><i class="fas fa-lightbulb"></i> {{LEDs}}</a>
       <a class="btn btn-xs btn-default" data-rb="bouton_leds_off"><i class="far fa-lightbulb"></i></a>
@@ -96,14 +96,11 @@
     .recalbox-tuile .rb-ligne-info b { font-size: 12px; }
     .recalbox-tuile .rb-ligne-info > span:last-child { overflow: hidden; text-overflow: ellipsis; }
     .recalbox-tuile .rb-cache { display: none; }
-    .recalbox-tuile .rb-favoris { display: flex; gap: 5px; margin-top: 9px; }
-    .recalbox-tuile .rb-favoris .fav { flex: 1; min-width: 0; cursor: pointer; }
-    .recalbox-tuile .rb-favoris .vignette { height: 54px; border-radius: 4px; background-size: cover;
-      background-position: center; background-color: rgba(127, 127, 127, .22);
-      image-rendering: pixelated; }
-    .recalbox-tuile .rb-favoris .fav:hover .vignette { outline: 2px solid #378add; }
-    .recalbox-tuile .rb-favoris .titre { font-size: 10px; opacity: .8; text-align: center;
-      margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .recalbox-tuile .rb-touches { margin-top: 8px; }
+    .recalbox-tuile .rb-touches .joueur { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+    .recalbox-tuile .rb-touches .etiquette { font-size: 9.5px; opacity: .55; width: 16px; }
+    .recalbox-tuile .rb-touches .touche { width: 13px; height: 13px; border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, .14); }
     .recalbox-tuile .rb-corps { position: relative; }
     .recalbox-tuile .rb-fond { position: absolute; inset: 0; z-index: 0; opacity: .1;
       background-size: cover; background-position: center; filter: blur(6px) saturate(1.4);
@@ -126,9 +123,8 @@
     window.recalboxTuile = window.recalboxTuile || {
       consoles: {},
 
-      init: function (eqId, valeurs, ids, favoris, lancerId) {
-        this.consoles[eqId] = { valeurs: valeurs, ids: ids,
-                                favoris: favoris || [], lancerId: lancerId || '' };
+      init: function (eqId, valeurs, ids) {
+        this.consoles[eqId] = { valeurs: valeurs, ids: ids };
         this.dessiner(eqId);
       },
 
@@ -230,27 +226,26 @@
         el('carte').text(materiel[0] || '');
         el('manettes').text(materiel.length > 1 ? '· ' + materiel[1] : '');
 
-        /* Les favoris : une vignette par jeu, un clic pour le lancer. */
-        var rangee = el('bloc_favoris');
-        var jouables = enLigne && etat.lancerId !== '' && etat.favoris.length > 0;
-        rangee.toggleClass('rb-cache', !jouables);
-        if (jouables && rangee.children().length !== etat.favoris.length) {
-          rangee.empty();
-          $.each(etat.favoris, function (i, favori) {
-            var vignette = $('<div class="vignette">');
-            if (favori.image) {
-              vignette.css('background-image',
-                'url(plugins/recalbox/core/php/recalbox.image.php?eqId=' + eqId
-                + '&v=' + encodeURIComponent(favori.image) + ')');
+        /* Les touches de la borne, de la couleur dont elles éclairent :
+           Recalbox les teint aux couleurs de la console émulée. */
+        var rangees = el('bloc_touches');
+        var couleurs = {};
+        try { couleurs = JSON.parse(v.leds_couleurs || '{}'); } catch (e) { couleurs = {}; }
+        var joueurs = ['p1', 'p2'].filter(function (p) { return (couleurs[p] || []).length; });
+        rangees.toggleClass('rb-cache', !enLigne || joueurs.length === 0);
+        if (enLigne && joueurs.length) {
+          rangees.empty();
+          $.each(joueurs, function (i, joueur) {
+            var ligne = $('<div class="joueur">')
+              .append($('<span class="etiquette">').text('J' + (i + 1)));
+            $.each(couleurs[joueur], function (j, couleur) {
+              $('<span class="touche">').css('background', couleur).appendTo(ligne);
+            });
+            if (i === 0 && couleurs.hk) {
+              $('<span class="touche">').css('background', couleurs.hk)
+                .attr('title', 'hotkey').appendTo(ligne);
             }
-            $('<div class="fav">').attr('title', favori.nom)
-              .append(vignette)
-              .append($('<div class="titre">').text(favori.nom))
-              .on('click', function () {
-                jeedom.cmd.execute({ id: etat.lancerId,
-                  options: { title: favori.systeme, message: favori.chemin } });
-              })
-              .appendTo(rangee);
+            ligne.appendTo(rangees);
           });
         }
 
@@ -274,7 +269,7 @@
       }
     };
 
-    window.recalboxTuile.init('#id#', #rb_valeurs#, #rb_ids#, #rb_favoris#, '#lancer_id#');
+    window.recalboxTuile.init('#id#', #rb_valeurs#, #rb_ids#);
 #rb_abonnements#
   </script>
 </div>

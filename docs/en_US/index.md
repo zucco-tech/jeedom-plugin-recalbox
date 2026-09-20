@@ -127,12 +127,6 @@ view unchanged.
 | A console's colours | A system name in the message: the buttons take its colours |
 | Blink the LEDs | Three blinks, then the LEDs go back to how they were |
 
-# The tile's favourites
-
-The **Games** tab carries, next to every game, a bookmark button: it adds the
-game to the console's favourites. Those favourites fill the bottom of its
-tile, six at most, each with its box art — one click launches them.
-
 # Launching a game from a scenario
 
 The **Launch a game** command is of type *message*: the **title** carries the
@@ -149,6 +143,11 @@ An **All-in-One** board lights every button with an RGB LED. The plugin
 recognises them — 36 on a two-player cabinet — and can drive them: on, off,
 brightness, a plain colour, a blink, or the colours a given console would give
 its buttons.
+
+The dashboard tile shows every key's real state: one dot per button, in the
+colour it lights up, player by player. Recalbox paints them with the emulated
+console's colours — so the cabinet visibly changes outfit from one system to
+the next.
 
 Two things to know. Recalbox takes the LEDs back at every game or system
 change: a colour set from Jeedom holds until then. And the board's two service

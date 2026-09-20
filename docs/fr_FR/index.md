@@ -129,12 +129,6 @@ les fait réapparaître telles quelles.
 | Couleurs d'une console | Le nom d'un système dans le message : les boutons reprennent ses couleurs |
 | Faire clignoter les LEDs | Trois clignotements, puis les LEDs reprennent leur état |
 
-# Les favoris de la tuile
-
-L'onglet **Jeux** porte, à côté de chaque jeu, un bouton en forme de signet :
-il ajoute le jeu aux favoris de la console. Ces favoris garnissent le bas de
-sa tuile, six au plus, chacun avec sa jaquette — un clic les lance.
-
 # Lancer un jeu depuis un scénario
 
 La commande **Lancer un jeu** est de type *message* : le **titre** porte le
@@ -152,6 +146,11 @@ Une carte **All-in-One** éclaire chaque bouton d'une LED RGB. Le plugin les
 reconnaît — il en compte 36 sur une borne à deux joueurs — et sait les
 piloter : allumage, extinction, luminosité, couleur unie, clignotement, ou
 les couleurs qu'une console donnerait à ses boutons.
+
+La tuile du dashboard montre l'état réel de chaque touche : une pastille par
+bouton, de la couleur dont elle éclaire, joueur par joueur. Recalbox les teint
+aux couleurs de la console émulée — on voit donc la borne changer de robe en
+passant d'un système à l'autre.
 
 Deux choses à savoir. Recalbox reprend la main sur les LEDs à chaque
 changement de jeu ou de système : une couleur posée depuis Jeedom tient

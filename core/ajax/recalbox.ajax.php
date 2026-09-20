@@ -46,10 +46,6 @@ try {
         ajax::success($reponse['resultat'] ?? '');
     }
 
-    if (init('action') == 'favoris') {
-        ajax::success(recalbox::favoris(init('id'), json_decode(init('jeu'), true), init('sens')));
-    }
-
     if (init('action') == 'relais') {
         recalbox::parler(array('action' => 'relais', 'eqId' => init('id')));
         ajax::success(__('Relais d\'événements réinstallé', __FILE__));

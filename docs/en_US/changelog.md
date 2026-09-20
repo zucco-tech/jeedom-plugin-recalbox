@@ -13,5 +13,5 @@ First release.
 - Cabinet hardware: board, LEDs, gamepads, machine, patron flavour.
 - Driving an All-in-One board's LEDs: on, brightness, colour, blink, a console's colours.
 - RetroAchievements challenges: points, ranking, today's challenges, last one, game progress.
-- Favourites: six games per console, as thumbnails on the tile, launched in one click.
+- Key colours on the tile: one dot per button, player by player.
 - Address follow-up: a console that changes address is found again by its name.

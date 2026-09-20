@@ -32,6 +32,9 @@
       </div>
     </div>
     <div class="rb-doux rb-repos" data-rb="bloc_message"></div>
+    <div class="rb-actions rb-repos" data-rb="bloc_reveil">
+      <a class="btn btn-xs btn-default" data-rb="bouton_allumer"><i class="fas fa-power-off"></i> {{Allumer}}</a>
+    </div>
 
     <div class="rb-ligne-info" data-rb="bloc_musique">
       <i class="fas fa-music rb-doux"></i>
@@ -311,7 +314,11 @@
         $.each(ids, function (logical, id) {
           var bouton = el('bouton_' + logical);
           if (!bouton.length) { return; }
-          var utilisable = id !== '' && enLigne && (logical !== 'quitter_jeu' || joue);
+          /* « Allumer » est le seul bouton qui ait un sens console éteinte —
+             c'est même le seul moment où il en a un. */
+          var utilisable = id !== ''
+            && (logical === 'allumer' ? !enLigne : enLigne)
+            && (logical !== 'quitter_jeu' || joue);
           bouton.toggleClass('rb-cache', !utilisable);
           if (utilisable) {
             boutons++;
@@ -320,6 +327,9 @@
             });
           }
         });
+        var reveillable = !enLigne && ids.allumer !== undefined && ids.allumer !== '';
+        montrer('bloc_reveil', reveillable);
+        if (reveillable) { boutons--; }
         montrer('bloc_actions', boutons > 0);
 
         var ledsUtiles = enLigne && ids.leds_on !== undefined && ids.leds_on !== '';

@@ -10,6 +10,8 @@
 - Le jeu en détail : développeur, éditeur, genre, région, nombre de joueurs,
   favori — et la jaquette de boîte plutôt que la capture d'écran.
 - L'alimentation du Raspberry Pi, signalée sur la tuile quand elle faiblit.
+- La tuile réveille la borne : bouton « Allumer » quand elle est hors ligne
+  et qu'une adresse MAC est renseignée.
 - Lancer un jeu au hasard, sur toute la ludothèque ou sur un système.
 - Le niveau des manettes sans fil.
 - La durée de chaque partie, mesurée entre son début et sa fin, historisée.

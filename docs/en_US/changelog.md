@@ -10,6 +10,8 @@
 - The game in detail: developer, publisher, genre, region, number of players,
   favourite — and the box art rather than the screenshot.
 - The Raspberry Pi's power supply, flagged on the tile when it weakens.
+- The tile wakes the cabinet: an "On" button when it is offline and a MAC
+  address is set.
 - Launch a random game, across the library or within one system.
 - Wireless gamepads' battery levels.
 - Each game's length, measured between start and end, and logged.

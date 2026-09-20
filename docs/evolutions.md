@@ -109,10 +109,18 @@ ne passe par là, tout ordre reste du SSH.
 
 ### Le clip vidéo du jeu
 
-`VideoPath` pointe le clip que le frontend joue lui-même en fond de menu.
-La tuile pourrait le montrer à la place de la jaquette figée. Le proxy
-d'images du plugin sait déjà servir un fichier de la borne ; il faudrait
-lui apprendre le `video/mp4` et le poids qui va avec.
+Écarté. `VideoPath` est exposé comme commande — un Jeedom qui monte le
+partage Samba de la borne peut s'en servir — mais la tuile ne le montrera
+pas : un clip pèse plusieurs mégaoctets, il passerait par le proxy SSH en
+base64, et le frontend change de jeu toutes les trente secondes quand ses
+clips défilent. Le coût serait permanent pour un agrément de quelques
+secondes.
+
+### Réveiller la borne depuis la tuile — fait
+
+Le bouton « Allumer » n'apparaît que lorsque la borne est hors ligne, et
+seulement si une adresse MAC est renseignée : sans elle, le réveil par le
+réseau n'irait nulle part.
 
 ### Les captures d'écran
 

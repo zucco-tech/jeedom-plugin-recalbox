@@ -91,6 +91,19 @@ try {
 
     verifie(is_array($ids) && !empty($ids['arreter']), "le bouton « éteindre » a son identifiant");
     verifie(is_array($ids) && !empty($ids['quitter_jeu']), "le bouton « quitter » a son identifiant");
+    verifie(empty($ids["allumer"]),
+        "sans adresse MAC, pas de bouton « allumer » : le réveil par le réseau n'irait nulle part");
+
+    /* Une borne qu'on peut réveiller : le bouton apparaît, et c'est le seul
+       qui serve lorsqu'elle est éteinte. */
+    $eq->setConfiguration('mac', '00:11:22:33:44:55');
+    $eq->save();
+    $eq = eqLogic::byId($eq->getId());
+    $eq->emptyCacheWidget();
+    list($valeurs, $ids) = lireTuile($eq->toHtml('dashboard'), $eq->getId());
+    verifie(!empty($ids['allumer']), "avec une adresse MAC, le bouton « allumer » est là");
+    verifie(strpos($eq->toHtml('dashboard'), 'bouton_allumer') !== false,
+        'et la tuile lui fait une place');
 
     /* Groupes décochés : la tuile n'a plus de quoi les afficher. */
     $eq->setConfiguration('groupes', array('jeu' => 1, 'mesures' => 0, 'controle' => 0,

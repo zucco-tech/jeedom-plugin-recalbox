@@ -1459,7 +1459,7 @@ class recalbox extends eqLogic
 
     /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */
     const TUILE_ACTIONS = array('quitter_jeu', 'redemarrer_frontend', 'lancer_kodi', 'arreter',
-        'leds_on', 'leds_off', 'leds_clignoter');
+        'allumer', 'leds_on', 'leds_off', 'leds_clignoter');
 
     /**
      * Une petite courbe des dernières heures, en points pour un polyline.

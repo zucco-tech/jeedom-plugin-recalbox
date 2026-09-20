@@ -17,7 +17,10 @@ if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'recalbox') {
 }
 
 try {
-    $fichier = recalbox::imageJeu($eqLogic);
+    /* « v » porte le chemin de l'image voulue : la jaquette du jeu en cours
+       pour la tuile, celle d'un favori pour sa vignette. Vide, on sert le jeu
+       en cours. */
+    $fichier = recalbox::imageJeu($eqLogic, init('v'));
 } catch (Exception $e) {
     $fichier = '';
 }

@@ -204,6 +204,21 @@ echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 '''.replace('@CONF@', CONF_RECALBOX)
 
 
+def absolu(chemin, systeme):
+    """
+    Un chemin de gamelist, ramené à son adresse réelle.
+
+    Ils s'y écrivent relativement au dossier du système, tantôt avec « ./ »,
+    tantôt sans — et parfois en absolu.
+    """
+    chemin = (chemin or '').strip()
+    if not chemin or chemin.startswith('/'):
+        return chemin
+    if chemin.startswith('./'):
+        chemin = chemin[2:]
+    return '%s/%s/%s' % (CHEMIN_ROMS, systeme, chemin)
+
+
 def lire_collecte(sortie):
     """Les lignes clé=valeur du relevé, en dictionnaire."""
     brut = {}
@@ -1014,12 +1029,13 @@ class Parc:
             chemin_rom = (jeu.findtext('path') or '').strip()
             if not chemin_rom:
                 continue
-            if chemin_rom.startswith('./'):
-                chemin_rom = '%s/%s/%s' % (CHEMIN_ROMS, systeme, chemin_rom[2:])
+            chemin_rom = absolu(chemin_rom, systeme)
             nom = (jeu.findtext('name') or os.path.basename(chemin_rom)).strip()
             if filtre and filtre not in nom.lower():
                 continue
-            jeux.append({'nom': nom, 'chemin': chemin_rom,
+            image = absolu((jeu.findtext('image') or jeu.findtext('thumbnail') or '').strip(),
+                           systeme)
+            jeux.append({'nom': nom, 'chemin': chemin_rom, 'image': image,
                          'favori': (jeu.findtext('favorite') or '').lower() == 'true'})
             if len(jeux) >= limite:
                 break

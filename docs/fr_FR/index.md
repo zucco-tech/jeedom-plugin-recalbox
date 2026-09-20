@@ -129,6 +129,12 @@ les fait réapparaître telles quelles.
 | Couleurs d'une console | Le nom d'un système dans le message : les boutons reprennent ses couleurs |
 | Faire clignoter les LEDs | Trois clignotements, puis les LEDs reprennent leur état |
 
+# Les favoris de la tuile
+
+L'onglet **Jeux** porte, à côté de chaque jeu, un bouton en forme de signet :
+il ajoute le jeu aux favoris de la console. Ces favoris garnissent le bas de
+sa tuile, six au plus, chacun avec sa jaquette — un clic les lance.
+
 # Lancer un jeu depuis un scénario
 
 La commande **Lancer un jeu** est de type *message* : le **titre** porte le

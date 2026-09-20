@@ -196,6 +196,25 @@ function listerJeux() {
             zone.remove();
             $('#div_alert').showAlert({ message: '{{Chemin copié}}', level: 'success' });
           }).appendTo(actions);
+        $('<a class="btn btn-default btn-xs" style="margin-left:4px;">')
+          .html('<i class="fas fa-bookmark"></i>')
+          .attr('title', '{{Mettre dans les favoris de la tuile}}')
+          .on('click', function () {
+            $.ajax({
+              type: 'POST',
+              url: 'plugins/recalbox/core/ajax/recalbox.ajax.php',
+              data: {
+                action: 'favoris', id: $('.eqLogicAttr[data-l1key=id]').value(), sens: 'ajouter',
+                jeu: JSON.stringify({ nom: j.nom, systeme: systeme, chemin: j.chemin, image: j.image })
+              },
+              dataType: 'json',
+              error: function (request, status, error) { handleAjaxError(request, status, error); },
+              success: function (data) {
+                $('#div_alert').showAlert({
+                  message: '{{Favoris de la tuile}} : ' + (data.result || []).length, level: 'success' });
+              }
+            });
+          }).appendTo(actions);
         if (recalboxCmdLancer) {
           $('<a class="btn btn-success btn-xs" style="margin-left:4px;">').html('<i class="fas fa-play"></i>')
             .attr('title', '{{Lancer maintenant}}')

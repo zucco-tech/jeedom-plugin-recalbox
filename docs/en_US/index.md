@@ -127,6 +127,12 @@ view unchanged.
 | A console's colours | A system name in the message: the buttons take its colours |
 | Blink the LEDs | Three blinks, then the LEDs go back to how they were |
 
+# The tile's favourites
+
+The **Games** tab carries, next to every game, a bookmark button: it adds the
+game to the console's favourites. Those favourites fill the bottom of its
+tile, six at most, each with its box art — one click launches them.
+
 # Launching a game from a scenario
 
 The **Launch a game** command is of type *message*: the **title** carries the

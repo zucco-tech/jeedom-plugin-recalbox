@@ -1,0 +1,10 @@
+System=Super Nintendo
+SystemId=snes
+Game=Super Mario World
+GamePath=/recalbox/share/roms/snes/smw.smc
+ImagePath=/recalbox/share/roms/snes/media/smw.png
+State=playing
+Action=rungame
+Emulator=libretro
+Core=snes9x
+Favorite=1

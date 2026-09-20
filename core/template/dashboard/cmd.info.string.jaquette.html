@@ -1,0 +1,38 @@
+<!-- Jaquette du jeu en cours. L'image vit sur la console : le plugin la
+     rapatrie au besoin et la sert ici. Sans jeu, la carte se réduit au nom du
+     jeu (vide) et l'image reste transparente. -->
+<div class="cmd cmd-widget" data-type="info" data-subtype="string" data-cmd_id="#id#" data-cmd_uid="#uid#" data-version="#version#" style="#style#">
+  <style>
+    .rb-jaquette{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px;}
+    .rb-jaquette img{max-width:100%;max-height:220px;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.35);display:block;}
+    .rb-jaquette .rb-titre{font-weight:600;text-align:center;line-height:1.25;opacity:.9;}
+    .rb-jaquette .rb-vide{opacity:.5;font-style:italic;}
+  </style>
+  <div class="rb-jaquette">
+    <img id="rbimg#uid#" alt="" src="plugins/recalbox/core/php/recalbox.image.php?eqId=#eqId#">
+    <div class="rb-titre" id="rbtitre#uid#">#state#</div>
+  </div>
+</div>
+<script>
+  (function () {
+    var img = $('#rbimg#uid#');
+    var titre = $('#rbtitre#uid#');
+
+    function afficher(valeur) {
+      valeur = (valeur === null || valeur === undefined) ? '' : String(valeur);
+      /* La valeur est le chemin de l'image sur la console : on ne l'affiche
+         pas, elle ne dirait rien. Le nom du jeu est sur sa propre commande. */
+      titre.toggleClass('rb-vide', valeur === '');
+      titre.text(valeur === '' ? '{{Aucun jeu}}' : '');
+      img.toggle(valeur !== '');
+      if (valeur !== '') {
+        /* Le navigateur garderait l'ancienne jaquette : on change l'adresse
+           à chaque changement de jeu. */
+        img.attr('src', 'plugins/recalbox/core/php/recalbox.image.php?eqId=#eqId#&v=' + encodeURIComponent(valeur));
+      }
+    }
+
+    afficher('#state#');
+    jeedom.cmd.update['#id#'] = function (_options) { afficher(_options.display_value); };
+  })();
+</script>

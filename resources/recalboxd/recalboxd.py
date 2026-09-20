@@ -1,0 +1,1005 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Démon du plugin Recalbox.
+
+Chaque console est tenue par un thread qui garde une connexion SSH ouverte
+avec elle. Deux sources d'information, complémentaires :
+
+  - un relevé périodique (par défaut toutes les 10 s) : une seule commande
+    shell rapporte d'un coup l'état du frontend (/tmp/es_state.inf), la
+    température, la charge, la mémoire, le disque, le volume et la version ;
+  - un relais posé sur la console, qui écoute le bus MQTT local
+    d'EmulationStation et poste chaque événement à Jeedom au moment où il
+    arrive. Mosquitto n'écoute que sur 127.0.0.1 côté Recalbox : c'est
+    pourquoi le relais doit vivre là-bas, et pas ici.
+
+Deux canaux avec Jeedom, tous deux en local :
+  - Jeedom -> démon : une socket TCP sur 127.0.0.1, une ligne JSON par ordre ;
+  - démon -> Jeedom : un POST JSON sur core/php/jeerecalbox.php.
+
+Le démon ne décide rien : il traduit. Les consoles, leurs adresses et leurs
+commandes appartiennent à Jeedom.
+"""
+
+import argparse
+import base64
+import json
+import logging
+import os
+import queue
+import shlex
+import signal
+import socket
+import socketserver
+import sys
+import threading
+import time
+import urllib.request
+
+import paramiko
+
+log = logging.getLogger('recalbox')
+
+REGROUPEMENT = 0.25       # secondes d'attente avant de poster un paquet
+DELAI_SSH = 8             # ouverture de connexion
+DELAI_COMMANDE = 20       # exécution d'une commande de relevé
+ATTENTE_RECONNEXION = (5, 10, 30, 60)
+
+# Le relais note son numéro de processus là : c'est la façon sûre de l'arrêter
+# sur un système où pkill peut manquer.
+PID_RELAIS = '/tmp/jeedom-recalbox.pid'
+
+CHEMIN_ROMS = '/recalbox/share/roms'
+CHEMIN_RELAIS = '/recalbox/share/userscripts/jeedom-recalbox(permanent).sh'
+CONF_RECALBOX = '/recalbox/share/system/recalbox.conf'
+
+# Les seuils évitent de réveiller Jeedom pour un centième de degré ou un
+# pour-cent de charge : sur un relevé toutes les 10 s, ça compte.
+SEUIL_TEMP = 0.5
+SEUIL_POURCENT = 2.0
+
+# État du frontend tel qu'il s'écrit dans es_state.inf, traduit pour l'humain.
+ETATS = {
+    'playing': 'Jeu en cours',
+    'demo': 'Démonstration',
+    'selected': 'Menus',
+}
+
+
+def signature_de(config):
+    """Les réglages qui, en changeant, imposent de refaire la connexion."""
+    return (str(config.get('hote') or '').strip(),
+            int(config.get('port') or 22),
+            str(config.get('utilisateur') or 'root'),
+            str(config.get('motdepasse') or ''),
+            str(config.get('cle') or '').strip(),
+            max(5, int(config.get('intervalle') or 10)),
+            bool(int(config.get('relais') or 0)),
+            str(config.get('name') or ''))
+
+
+def nombre(valeur, defaut=None):
+    try:
+        return float(str(valeur).strip())
+    except (TypeError, ValueError):
+        return defaut
+
+
+# ---------------------------------------------------------------------------
+# Le relevé : une seule commande, tout ce qui change
+# ---------------------------------------------------------------------------
+
+# Écrit en shell POSIX strict : Recalbox tourne sur BusyBox, où ni pgrep -f ni
+# les options longues de ps ne sont garanties — et là où ps vient de procps,
+# `ps` sans option ne montre que le terminal courant, c'est-à-dire rien en
+# SSH. On lit donc les lignes de commande dans /proc, en une fois, et on y
+# cherche des motifs. Les crochets ([e]mulationstation) empêchent le grep de
+# se trouver lui-même.
+COLLECTE = r'''
+PS=$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' '\n' | grep -v __jeedom)
+__jeedom_presence() { echo "$PS" | grep -c "$1" ; }
+b64() { if command -v base64 >/dev/null 2>&1; then base64; else openssl enc -base64; fi }
+echo "version=$(head -1 /recalbox/recalbox.version 2>/dev/null)"
+echo "arch=$(head -1 /recalbox/recalbox.arch 2>/dev/null)"
+echo "hostname=$(hostname 2>/dev/null)"
+echo "uptime=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)"
+echo "cpustat=$(head -1 /proc/stat 2>/dev/null)"
+echo "meminfo=$(awk '/^MemTotal:|^MemAvailable:/{printf "%s ", $2}' /proc/meminfo 2>/dev/null)"
+echo "disk=$(df -k /recalbox/share 2>/dev/null | tail -1 | awk '{print $2" "$3" "$4}')"
+echo "temp=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)"
+echo "volume=$(grep -E '^[ ]*audio\.volume[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "musique=$(grep -E '^[ ]*audio\.bgmusic[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "ip=$(ip -4 addr show scope global 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | head -1)"
+echo "frontend=$(__jeedom_presence '[e]mulationstation')"
+echo "emulateur_actif=$(__jeedom_presence '[e]mulatorlauncher')"
+echo "kodi=$(__jeedom_presence '[k]odi')"
+echo "relais=$(__jeedom_presence '[j]eedom-recalbox')"
+BL=$(ls /sys/class/backlight 2>/dev/null | head -1)
+if [ -n "$BL" ]; then
+  echo "luminosite=$(cat /sys/class/backlight/$BL/brightness 2>/dev/null)"
+  echo "luminosite_max=$(cat /sys/class/backlight/$BL/max_brightness 2>/dev/null)"
+fi
+echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
+'''.replace('@CONF@', CONF_RECALBOX)
+
+
+def lire_collecte(sortie):
+    """Les lignes clé=valeur du relevé, en dictionnaire."""
+    brut = {}
+    for ligne in sortie.splitlines():
+        if '=' in ligne:
+            cle, _, valeur = ligne.partition('=')
+            brut[cle.strip()] = valeur.strip()
+    return brut
+
+
+def lire_es_state(b64):
+    """Le fichier d'état du frontend, encodé en base64 par le relevé."""
+    if not b64:
+        return {}
+    try:
+        texte = base64.b64decode(b64).decode('utf-8', 'replace')
+    except Exception:
+        return {}
+    etat = {}
+    for ligne in texte.splitlines():
+        ligne = ligne.strip()
+        if not ligne or ligne.startswith('#') or '=' not in ligne:
+            continue
+        cle, _, valeur = ligne.partition('=')
+        etat[cle.strip()] = valeur.strip()
+    return etat
+
+
+# ---------------------------------------------------------------------------
+# Les ordres, écrits une fois pour toutes
+# ---------------------------------------------------------------------------
+
+# Recalbox fournit recalbox-es-swissknife, qui arrête proprement l'émulateur
+# puis le frontend avant de couper la machine — c'est lui qu'on préfère. Les
+# replis servent aux variantes où il n'existe pas (ou plus) : mieux vaut un
+# arrêt brutal qu'une commande qui ne fait rien.
+SWISSKNIFE = '/recalbox/scripts/recalbox-es-swissknife'
+
+ORDRES = {
+    'arreter': '''
+        if [ -x %(sk)s ]; then %(sk)s --shutdown & exit 0; fi
+        (shutdown -h now || poweroff || halt) >/dev/null 2>&1 &
+    ''',
+    'redemarrer': '''
+        if [ -x %(sk)s ]; then %(sk)s --emukill >/dev/null 2>&1; fi
+        sync
+        (reboot || shutdown -r now) >/dev/null 2>&1 &
+    ''',
+    'quitter_jeu': '''
+        if [ -x %(sk)s ]; then %(sk)s --emukill; exit 0; fi
+        pkill -f '[e]mulatorlauncher'; pkill retroarch
+    ''',
+    'redemarrer_frontend': '''
+        SVC=$(ls /etc/init.d/S*emulationstation* 2>/dev/null | head -1)
+        if [ -n "$SVC" ] && [ -x "$SVC" ]; then
+            ("$SVC" restart >/dev/null 2>&1 &)
+            exit 0
+        fi
+        pkill emulationstation
+    ''',
+    'lancer_kodi': '''
+        if [ -x %(sk)s ] && %(sk)s --kodi >/dev/null 2>&1; then exit 0; fi
+        (kodi-standalone || kodi) >/dev/null 2>&1 &
+    ''',
+}
+
+
+def ordre_volume(valeur):
+    """Le volume, réglé à chaud et écrit dans recalbox.conf pour qu'il survive
+    au redémarrage (c'est là que le frontend le relit)."""
+    v = max(0, min(100, int(valeur)))
+    return '''
+        V=%(v)d
+        if [ -x /recalbox/scripts/recalbox-config.sh ]; then
+            /recalbox/scripts/recalbox-config.sh volume $V >/dev/null 2>&1
+        fi
+        amixer -M set Master $V%% >/dev/null 2>&1 \
+            || amixer set Master $V%% >/dev/null 2>&1 \
+            || amixer set PCM $V%% >/dev/null 2>&1 || true
+        if grep -qE '^[ ]*audio\\.volume[ ]*=' %(conf)s 2>/dev/null; then
+            sed -i "s/^[ ]*audio\\.volume[ ]*=.*/audio.volume=$V/" %(conf)s
+        else
+            echo "audio.volume=$V" >> %(conf)s
+        fi
+    ''' % {'v': v, 'conf': CONF_RECALBOX}
+
+
+def ordre_luminosite(valeur):
+    """Luminosité en pour-cent, convertie dans l'échelle du rétroéclairage."""
+    v = max(0, min(100, int(valeur)))
+    return '''
+        BL=$(ls /sys/class/backlight 2>/dev/null | head -1)
+        [ -z "$BL" ] && echo "aucun rétroéclairage pilotable" && exit 1
+        MAX=$(cat /sys/class/backlight/$BL/max_brightness)
+        echo $(( %(v)d * MAX / 100 )) > /sys/class/backlight/$BL/brightness
+    ''' % {'v': v}
+
+
+def ordre_ecran(allume):
+    """Extinction de l'écran : rétroéclairage d'abord, puis HDMI sur Pi."""
+    return '''
+        BL=$(ls /sys/class/backlight 2>/dev/null | head -1)
+        [ -n "$BL" ] && echo %(bl)d > /sys/class/backlight/$BL/bl_power 2>/dev/null
+        if command -v vcgencmd >/dev/null 2>&1; then
+            vcgencmd display_power %(on)d >/dev/null 2>&1
+        fi
+        exit 0
+    ''' % {'bl': 0 if allume else 4, 'on': 1 if allume else 0}
+
+
+def ordre_lancer_jeu(systeme, rom):
+    """
+    Lance un jeu sans passer par le frontend : on arrête ce qui tourne, puis
+    on appelle le lanceur de Recalbox (emulatorlauncher), celui-là même
+    qu'EmulationStation utilise. Son chemin change d'une version de Python à
+    l'autre, d'où la recherche.
+
+    Le frontend n'est pas prévenu : il reprendra la main quand l'émulateur se
+    fermera, mais l'écran de jeu, lui, s'affiche bien.
+    """
+    if not rom:
+        raise RuntimeError('aucun jeu indiqué')
+    rom = rom.strip()
+    if not rom.startswith('/'):
+        rom = CHEMIN_ROMS + '/' + rom.lstrip('/')
+    if not systeme:
+        # « snes/Super Mario.smc » : le système est le dossier sous roms/.
+        reste = rom[len(CHEMIN_ROMS):].strip('/') if rom.startswith(CHEMIN_ROMS) else ''
+        systeme = reste.split('/')[0] if '/' in reste else ''
+    if not systeme:
+        raise RuntimeError('système introuvable pour : %s' % rom)
+    return '''
+        [ -f %(rom)s ] || { echo "jeu introuvable"; exit 1; }
+        if [ -x %(sk)s ]; then %(sk)s --emukill >/dev/null 2>&1; fi
+        LANCEUR=$(command -v emulatorlauncher 2>/dev/null)
+        if [ -z "$LANCEUR" ]; then
+            for f in /usr/lib/python*/site-packages/configgen/emulatorlauncher.py \
+                     /usr/lib/python*/site-packages/configgen/emulatorlauncher.pyc \
+                     /usr/bin/emulatorlauncher.py; do
+                [ -f "$f" ] && LANCEUR="python3 $f" && break
+            done
+        fi
+        [ -z "$LANCEUR" ] && { echo "lanceur de jeux introuvable"; exit 1; }
+        command -v setsid >/dev/null 2>&1 && DETACHE=setsid || DETACHE=
+        # Pas de sh -c ici : le chemin du jeu vient de l'utilisateur, et une
+        # seconde traversée du shell y ferait vivre un $(...) ou un backtick.
+        nohup $DETACHE $LANCEUR -system %(sys)s -rom %(rom)s \
+            >/tmp/jeedom-recalbox-lancement.log 2>&1 &
+        echo "lancement demandé"
+    ''' % {'sk': SWISSKNIFE, 'sys': shlex.quote(systeme), 'rom': shlex.quote(rom)}
+
+
+# ---------------------------------------------------------------------------
+# Jeedom
+# ---------------------------------------------------------------------------
+
+class Jeedom:
+    """Regroupe les changements et les poste par paquets.
+
+    Un relevé change souvent plusieurs valeurs à la fois, et un événement du
+    frontend en entraîne d'autres dans la foulée : on attend un quart de
+    seconde pour les envoyer ensemble plutôt qu'en rafale."""
+
+    def __init__(self, url, apikey):
+        self.url = url
+        self.apikey = apikey
+        self.file = queue.Queue()
+        threading.Thread(target=self._boucle, daemon=True, name='envoi').start()
+
+    def signaler(self, eq_id, valeurs):
+        if valeurs:
+            self.file.put((eq_id, valeurs))
+
+    def _boucle(self):
+        while True:
+            eq_id, valeurs = self.file.get()
+            paquet = {eq_id: dict(valeurs)}
+            time.sleep(REGROUPEMENT)
+            while not self.file.empty():
+                autre_id, autres = self.file.get_nowait()
+                paquet.setdefault(autre_id, {}).update(autres)
+            corps = json.dumps({
+                'apikey': self.apikey,
+                'events': [{'eqId': k, 'values': v} for k, v in paquet.items()],
+            }).encode('utf-8')
+            try:
+                req = urllib.request.Request(
+                    self.url, data=corps, headers={'Content-Type': 'application/json'})
+                with urllib.request.urlopen(req, timeout=10) as rep:
+                    retour = rep.read(200).decode('utf-8', 'replace').strip()
+                if retour != 'ok':
+                    log.warning('Jeedom a répondu : %s', retour)
+                else:
+                    log.debug('envoyé à Jeedom : %s', paquet)
+            except Exception as exc:
+                log.error('impossible de joindre Jeedom (%s) : %s', self.url, exc)
+
+
+# ---------------------------------------------------------------------------
+# Une console
+# ---------------------------------------------------------------------------
+
+class Console:
+    """Un thread, une console, une connexion SSH tenue ouverte."""
+
+    def __init__(self, eq_id, config, jeedom, relais_modele, callback, apikey):
+        self.eq_id = int(eq_id)
+        self.nom = str(config.get('name') or '')
+        self.etiquette = self.nom or 'console %s' % eq_id
+        self.hote = str(config.get('hote') or '').strip()
+        self.port = int(config.get('port') or 22)
+        self.utilisateur = str(config.get('utilisateur') or 'root')
+        self.motdepasse = str(config.get('motdepasse') or '')
+        self.cle = str(config.get('cle') or '').strip()
+        self.intervalle = max(5, int(config.get('intervalle') or 10))
+        self.relais_voulu = bool(int(config.get('relais') or 0))
+        self.jeedom = jeedom
+        self.relais_modele = relais_modele
+        self.callback = callback
+        self.apikey = apikey
+
+        self.client = None
+        self.verrou = threading.Lock()      # une commande SSH à la fois
+        self.fin = threading.Event()
+        self.reveil = threading.Event()     # relevé immédiat après un ordre
+        self.precedent = {}                 # dernières valeurs envoyées
+        self.cpu_precedent = None           # (total, inactif) du dernier relevé
+        self.fil = threading.Thread(target=self._boucle, daemon=True,
+                                    name='console-%d' % self.eq_id)
+        self.fil.start()
+
+    def signature(self):
+        return (self.hote, self.port, self.utilisateur, self.motdepasse, self.cle,
+                self.intervalle, self.relais_voulu, self.nom)
+
+    def arreter(self):
+        self.fin.set()
+        self.reveil.set()
+        self._fermer()
+
+    def _fermer(self):
+        client, self.client = self.client, None
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
+
+    # -- connexion ---------------------------------------------------------
+
+    def _connecter(self):
+        client = paramiko.SSHClient()
+        # La console est sur le réseau local et son empreinte change à chaque
+        # réinstallation : on accepte la clé plutôt que d'obliger l'utilisateur
+        # à tenir un known_hosts dans Jeedom.
+        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        parametres = {
+            'hostname': self.hote,
+            'port': self.port,
+            'username': self.utilisateur,
+            'timeout': DELAI_SSH,
+            'banner_timeout': DELAI_SSH,
+            'auth_timeout': DELAI_SSH,
+            'allow_agent': False,
+            'look_for_keys': False,
+        }
+        if self.cle:
+            parametres['key_filename'] = self.cle
+            if self.motdepasse:
+                parametres['passphrase'] = self.motdepasse
+        else:
+            parametres['password'] = self.motdepasse
+        client.connect(**parametres)
+        transport = client.get_transport()
+        if transport is not None:
+            # Sans battement, une coupure réseau ne se voit qu'au relevé suivant,
+            # et la socket peut rester ouverte sans rien porter.
+            transport.set_keepalive(15)
+        self.client = client
+        log.info('%s : connecté en SSH (%s@%s:%d)', self.etiquette, self.utilisateur, self.hote, self.port)
+
+    def executer_shell(self, commande, timeout=DELAI_COMMANDE):
+        """Exécute une commande sur la console et renvoie (code, sortie)."""
+        with self.verrou:
+            client = self.client
+            if client is None:
+                raise RuntimeError('console hors ligne')
+            entree, sortie, erreur = client.exec_command(commande, timeout=timeout)
+            texte = sortie.read().decode('utf-8', 'replace')
+            details = erreur.read().decode('utf-8', 'replace')
+            code = sortie.channel.recv_exit_status()
+        if details.strip():
+            log.debug('%s : sortie d\'erreur — %s', self.etiquette, details.strip()[:500])
+        return code, (texte + details) if code != 0 else texte
+
+    # -- relevé ------------------------------------------------------------
+
+    def _boucle(self):
+        attente = 0
+        while not self.fin.is_set():
+            try:
+                self._connecter()
+                attente = 0
+                self._changer({'en_ligne': 1})
+                self._session()
+            except Exception as exc:
+                log.warning('%s : %s', self.etiquette, exc)
+            finally:
+                self._fermer()
+            if self.fin.is_set():
+                break
+            self._hors_ligne()
+            delai = ATTENTE_RECONNEXION[min(attente, len(ATTENTE_RECONNEXION) - 1)]
+            attente += 1
+            self.reveil.wait(delai)
+            self.reveil.clear()
+
+    def _session(self):
+        """Relevés en boucle, tant que la connexion tient."""
+        self._poser_relais()
+        while not self.fin.is_set():
+            code, sortie = self.executer_shell(COLLECTE)
+            if code != 0 and not sortie.strip():
+                raise RuntimeError('relevé sans réponse')
+            brut = lire_collecte(sortie)
+            self._changer(self._traduire(brut))
+            if self.relais_voulu and brut.get('relais', '0') == '0':
+                # Le frontend a redémarré, ou quelqu'un a tué le script.
+                self._lancer_relais()
+            self.reveil.wait(self.intervalle)
+            self.reveil.clear()
+
+    def _hors_ligne(self):
+        """Une console éteinte ne garde pas l'affichage de sa dernière partie."""
+        self.cpu_precedent = None
+        self._changer({
+            'en_ligne': 0,
+            'etat': 'Hors ligne',
+            'jeu_en_cours': 0,
+            'frontend': 0,
+            'jeu': '',
+            'systeme': '',
+            'systeme_id': '',
+            'emulateur': '',
+            'core': '',
+            'chemin_rom': '',
+            'image': '',
+        })
+
+    def _traduire(self, brut):
+        """Du relevé brut aux valeurs que Jeedom affiche."""
+        valeurs = {'en_ligne': 1}
+        etat_es = lire_es_state(brut.get('etat', ''))
+
+        frontend = nombre(brut.get('frontend'), 0) or 0
+        kodi = nombre(brut.get('kodi'), 0) or 0
+        emulateur_actif = nombre(brut.get('emulateur_actif'), 0) or 0
+        action = (etat_es.get('Action') or '').lower()
+        etat_brut = (etat_es.get('State') or '').lower()
+
+        if kodi > 0:
+            etat = 'Kodi'
+        elif frontend < 1:
+            etat = 'Frontend arrêté'
+        elif action == 'sleep':
+            etat = 'Veille'
+        elif etat_brut in ETATS:
+            etat = ETATS[etat_brut]
+        elif emulateur_actif > 0:
+            etat = ETATS['playing']
+        else:
+            etat = 'Menus'
+
+        valeurs['etat'] = etat
+        valeurs['frontend'] = 1 if frontend > 0 else 0
+        valeurs['jeu_en_cours'] = 1 if (etat_brut == 'playing' or emulateur_actif > 0) else 0
+        valeurs['jeu'] = etat_es.get('Game', '')
+        valeurs['systeme'] = etat_es.get('System', '')
+        valeurs['systeme_id'] = etat_es.get('SystemId', '')
+        valeurs['emulateur'] = etat_es.get('Emulator', '')
+        valeurs['core'] = etat_es.get('Core', '')
+        valeurs['chemin_rom'] = etat_es.get('GamePath', '')
+        valeurs['image'] = etat_es.get('ImagePath', '') or etat_es.get('ThumbnailPath', '')
+
+        for cle, logical in (('version', 'version'), ('hostname', 'hostname'), ('ip', 'ip')):
+            if brut.get(cle):
+                valeurs[logical] = brut[cle]
+
+        uptime = nombre(brut.get('uptime'))
+        if uptime is not None:
+            valeurs['uptime'] = int(uptime)
+
+        temp = nombre(brut.get('temp'))
+        if temp is not None:
+            # Le noyau écrit des millidegrés ; certaines cartes, des degrés.
+            valeurs['temperature'] = round(temp / 1000.0 if temp > 200 else temp, 1)
+
+        cpu = self._charge_cpu(brut.get('cpustat', ''))
+        if cpu is not None:
+            valeurs['cpu'] = cpu
+
+        morceaux = brut.get('meminfo', '').split()
+        if len(morceaux) >= 2:
+            total, dispo = nombre(morceaux[0]), nombre(morceaux[1])
+            if total and dispo is not None:
+                valeurs['memoire'] = round(100.0 * (total - dispo) / total, 1)
+
+        morceaux = brut.get('disk', '').split()
+        if len(morceaux) >= 3:
+            total, utilise, libre = (nombre(m) for m in morceaux[:3])
+            if total:
+                valeurs['disque_utilise'] = round(100.0 * utilise / total, 1)
+                valeurs['disque_libre'] = round(libre / 1048576.0, 1)
+
+        volume = nombre(brut.get('volume'))
+        if volume is not None:
+            valeurs['volume'] = int(volume)
+        if brut.get('musique') != '':
+            valeurs['musique'] = 1 if brut.get('musique') in ('1', 'true', 'True') else 0
+
+        lum, lum_max = nombre(brut.get('luminosite')), nombre(brut.get('luminosite_max'))
+        if lum is not None and lum_max:
+            valeurs['luminosite'] = int(round(100.0 * lum / lum_max))
+
+        return valeurs
+
+    def _charge_cpu(self, ligne):
+        """Charge instantanée, calculée entre deux relevés à partir de /proc/stat."""
+        morceaux = ligne.split()
+        if len(morceaux) < 5 or not morceaux[0].startswith('cpu'):
+            return None
+        try:
+            chiffres = [int(m) for m in morceaux[1:]]
+        except ValueError:
+            return None
+        total = sum(chiffres)
+        inactif = chiffres[3] + (chiffres[4] if len(chiffres) > 4 else 0)
+        precedent, self.cpu_precedent = self.cpu_precedent, (total, inactif)
+        if precedent is None:
+            return None
+        dt, di = total - precedent[0], inactif - precedent[1]
+        if dt <= 0:
+            return None
+        return round(max(0.0, min(100.0, 100.0 * (dt - di) / dt)), 1)
+
+    def _changer(self, valeurs):
+        """N'envoie que ce qui a bougé, et pas pour trois fois rien."""
+        a_envoyer = {}
+        for logical, valeur in valeurs.items():
+            ancienne = self.precedent.get(logical)
+            if ancienne is not None and isinstance(valeur, float):
+                seuil = SEUIL_TEMP if logical == 'temperature' else SEUIL_POURCENT
+                if abs(valeur - ancienne) < seuil:
+                    continue
+            elif ancienne == valeur:
+                continue
+            self.precedent[logical] = valeur
+            a_envoyer[logical] = valeur
+        self.jeedom.signaler(self.eq_id, a_envoyer)
+
+    # -- le relais posé sur la console -------------------------------------
+
+    def _contenu_relais(self):
+        return (self.relais_modele
+                .replace('@URL@', self.callback)
+                .replace('@APIKEY@', self.apikey)
+                .replace('@EQID@', str(self.eq_id)))
+
+    def _arreter_relais(self):
+        """Arrête le relais en deux temps, et en deux commandes.
+
+        D'abord par le numéro de processus qu'il note en démarrant. Ensuite
+        au motif, pour le cas où ce fichier aurait disparu — et ces deux
+        ordres ne peuvent pas voyager ensemble : `pkill -f` lit les lignes de
+        commande, il trouverait le nom du relais dans celle du shell qui
+        l'exécute et tuerait son propre porteur. D'où aussi la classe de
+        caractères dans le motif, qui l'empêche de se reconnaître."""
+        self.executer_shell('kill "$(cat %s 2>/dev/null)" 2>/dev/null; exit 0' % PID_RELAIS)
+        self.executer_shell("pkill -f 'jeedom-reca[l]box' >/dev/null 2>&1; exit 0")
+
+    def _supprimer_relais(self):
+        self._arreter_relais()
+        self.executer_shell('rm -f %s; exit 0' % shlex.quote(CHEMIN_RELAIS))
+
+    def _poser_relais(self):
+        """Dépose (ou retire) le script qui écoute le bus MQTT de la console.
+
+        Il est nommé « (permanent) » : le frontend le relance de lui-même à
+        chaque démarrage. On l'écrit seulement s'il a changé, pour ne pas
+        user la carte SD à chaque reconnexion."""
+        try:
+            if not self.relais_voulu:
+                self._supprimer_relais()
+                return
+            voulu = self._contenu_relais()
+            with self.verrou:
+                if self.client is None:
+                    return
+                sftp = self.client.open_sftp()
+                try:
+                    try:
+                        with sftp.open(CHEMIN_RELAIS, 'r') as f:
+                            actuel = f.read().decode('utf-8', 'replace')
+                    except IOError:
+                        actuel = ''
+                    if actuel != voulu:
+                        with sftp.open(CHEMIN_RELAIS, 'w') as f:
+                            f.write(voulu)
+                        sftp.chmod(CHEMIN_RELAIS, 0o755)
+                        log.info('%s : relais d\'événements installé', self.etiquette)
+                        change = True
+                    else:
+                        change = False
+                finally:
+                    sftp.close()
+            if change:
+                self._arreter_relais()
+            self._lancer_relais()
+        except Exception as exc:
+            log.warning('%s : relais d\'événements — %s', self.etiquette, exc)
+
+    def _lancer_relais(self):
+        """Le frontend ne lance les scripts permanents qu'à son démarrage : on
+        n'attend pas le prochain pour que les événements remontent."""
+        self.executer_shell(
+            'cat /proc/[0-9]*/cmdline 2>/dev/null | tr "\\0" "\\n" '
+            '| grep -v __jeedom | grep -q "[j]eedom-recalbox" && exit 0; '
+            'command -v setsid >/dev/null 2>&1 && DETACHE=setsid || DETACHE=; '
+            'nohup $DETACHE sh %s >/dev/null 2>&1 & exit 0' % shlex.quote(CHEMIN_RELAIS))
+        log.info('%s : relais d\'événements lancé', self.etiquette)
+
+    # -- ce qui arrive du relais ------------------------------------------
+
+    def evenement(self, nom, etat_b64):
+        """Un événement du frontend, posté par le relais à travers Jeedom."""
+        etat_es = lire_es_state(etat_b64)
+        log.debug('%s : événement %s (%s)', self.etiquette, nom, etat_es.get('State', ''))
+        valeurs = {'dernier_evenement': nom}
+        if etat_es:
+            brut = {'etat': etat_b64, 'frontend': '1',
+                    'emulateur_actif': '1' if etat_es.get('State') == 'playing' else '0',
+                    'kodi': '0'}
+            traduit = self._traduire(brut)
+            for cle in ('etat', 'jeu_en_cours', 'jeu', 'systeme', 'systeme_id',
+                        'emulateur', 'core', 'chemin_rom', 'image'):
+                valeurs[cle] = traduit.get(cle, '')
+        if nom in ('shutdown', 'reboot', 'quit'):
+            valeurs['etat'] = {'shutdown': 'Extinction', 'reboot': 'Redémarrage',
+                               'quit': 'Frontend arrêté'}[nom]
+        elif nom == 'sleep':
+            valeurs['etat'] = 'Veille'
+        self._changer(valeurs)
+        # Températures et charge suivent le jeu qui démarre : on ne les laisse
+        # pas vieillir jusqu'au relevé suivant.
+        self.reveil.set()
+
+    # -- ordres ------------------------------------------------------------
+
+    def executer(self, action, valeur=None):
+        if self.client is None:
+            raise RuntimeError('%s : console hors ligne' % self.etiquette)
+
+        if action == 'rafraichir':
+            self.reveil.set()
+            return 'relevé demandé'
+        if action == 'retirer_relais':
+            self.relais_voulu = False
+            self._supprimer_relais()
+            return 'relais retiré'
+        if action in ORDRES:
+            commande = ORDRES[action] % {'sk': SWISSKNIFE}
+        elif action == 'volume_regler':
+            commande = ordre_volume(nombre(valeur, 50))
+        elif action == 'luminosite_regler':
+            commande = ordre_luminosite(nombre(valeur, 100))
+        elif action in ('ecran_on', 'ecran_off'):
+            commande = ordre_ecran(action == 'ecran_on')
+        elif action == 'lancer_jeu':
+            titre, message = (valeur or {}).get('title', ''), (valeur or {}).get('message', '')
+            commande = ordre_lancer_jeu(titre.strip(), message.strip())
+        elif action == 'commande':
+            commande = (valeur or {}).get('message', '').strip()
+            if not commande:
+                raise RuntimeError('commande vide')
+        else:
+            raise RuntimeError('ordre inconnu : %s' % action)
+
+        try:
+            code, sortie = self.executer_shell(commande)
+        except Exception as exc:
+            # Couper le courant coupe aussi la session SSH : ce n'est pas une
+            # panne, c'est l'ordre qui a été exécuté.
+            if action in ('arreter', 'redemarrer'):
+                log.info('%s : %s — la session SSH s\'est refermée, c\'est attendu', self.etiquette, action)
+                self.reveil.set()
+                return 'ordre envoyé'
+            raise
+        sortie = sortie.strip()
+        if code != 0:
+            raise RuntimeError(sortie or ('code de retour %d' % code))
+        log.info('%s : %s — %s', self.etiquette, action, sortie or 'fait')
+        self.reveil.set()
+        return sortie or 'fait'
+
+
+# ---------------------------------------------------------------------------
+# Le parc
+# ---------------------------------------------------------------------------
+
+class Parc:
+    def __init__(self, jeedom, relais_modele, callback_lan, apikey):
+        self.jeedom = jeedom
+        self.relais_modele = relais_modele
+        self.callback_lan = callback_lan
+        self.apikey = apikey
+        self.consoles = {}
+        self.verrou = threading.Lock()
+
+    def definir(self, liste):
+        voulues = {}
+        for entree in liste:
+            if not str(entree.get('hote', '')).strip():
+                continue
+            voulues[int(entree['id'])] = entree
+        with self.verrou:
+            for eq_id in list(self.consoles):
+                console = self.consoles[eq_id]
+                # On ne rouvre une connexion que si un réglage qui compte a
+                # changé : sauver un équipement ne doit pas couper sa console.
+                if eq_id in voulues and console.signature() == signature_de(voulues[eq_id]):
+                    continue
+                console.arreter()
+                del self.consoles[eq_id]
+                if eq_id not in voulues:
+                    self.jeedom.signaler(eq_id, {'en_ligne': 0})
+            for eq_id, entree in voulues.items():
+                if eq_id not in self.consoles:
+                    self.consoles[eq_id] = Console(
+                        eq_id, entree, self.jeedom, self.relais_modele,
+                        self.callback_lan, self.apikey)
+        log.info('parc : %s', ', '.join(c.nom or str(i) for i, c in self.consoles.items()) or 'vide')
+
+    def console(self, eq_id):
+        console = self.consoles.get(int(eq_id))
+        if console is None:
+            raise RuntimeError('console %s inconnue du démon' % eq_id)
+        return console
+
+    def executer(self, eq_id, action, valeur):
+        return self.console(eq_id).executer(action, valeur)
+
+    def evenement(self, eq_id, nom, etat):
+        self.console(eq_id).evenement(nom, etat)
+
+    def systemes(self, eq_id):
+        """Les systèmes installés, avec le nombre de jeux répertoriés."""
+        console = self.console(eq_id)
+        code, sortie = console.executer_shell('''
+            for d in %s/*/; do
+                [ -d "$d" ] || continue
+                s=$(basename "$d")
+                n=0
+                # <game> ou <game id="…"> — mais pas <gameList>, et plusieurs
+                # balises peuvent tenir sur une même ligne.
+                [ -f "$d/gamelist.xml" ] && n=$(grep -o "<game[ >]" "$d/gamelist.xml" 2>/dev/null | wc -l)
+                echo "$s|$n"
+            done
+        ''' % CHEMIN_ROMS, timeout=60)
+        systemes = []
+        for ligne in sortie.splitlines():
+            if '|' in ligne:
+                nom, _, compte = ligne.partition('|')
+                systemes.append({'id': nom.strip(), 'jeux': int(nombre(compte, 0) or 0)})
+        return sorted(systemes, key=lambda s: s['id'])
+
+    def jeux(self, eq_id, systeme, filtre='', limite=300):
+        """
+        Les jeux d'un système, lus dans son gamelist.xml. Le fichier est
+        rapatrié puis analysé ici : un parseur XML vaut mieux qu'un sed sur
+        des noms de jeux pleins d'apostrophes et d'accents.
+        """
+        import xml.etree.ElementTree as ET
+
+        console = self.console(eq_id)
+        systeme = str(systeme).strip().strip('/')
+        if not systeme or '/' in systeme:
+            raise RuntimeError('système invalide')
+        chemin = '%s/%s/gamelist.xml' % (CHEMIN_ROMS, systeme)
+        with console.verrou:
+            if console.client is None:
+                raise RuntimeError('console hors ligne')
+            sftp = console.client.open_sftp()
+            try:
+                with sftp.open(chemin, 'r') as f:
+                    contenu = f.read()
+            finally:
+                sftp.close()
+        racine = ET.fromstring(contenu)
+        filtre = filtre.lower().strip()
+        jeux = []
+        for jeu in racine.iter('game'):
+            chemin_rom = (jeu.findtext('path') or '').strip()
+            if not chemin_rom:
+                continue
+            if chemin_rom.startswith('./'):
+                chemin_rom = '%s/%s/%s' % (CHEMIN_ROMS, systeme, chemin_rom[2:])
+            nom = (jeu.findtext('name') or os.path.basename(chemin_rom)).strip()
+            if filtre and filtre not in nom.lower():
+                continue
+            jeux.append({'nom': nom, 'chemin': chemin_rom,
+                         'favori': (jeu.findtext('favorite') or '').lower() == 'true'})
+            if len(jeux) >= limite:
+                break
+        return sorted(jeux, key=lambda j: j['nom'].lower())
+
+    def image(self, eq_id, chemin, limite=4 * 1024 * 1024):
+        """
+        Une jaquette, lue sur la console et renvoyée en base64.
+
+        Le chemin vient du fichier d'état du frontend, mais il traverse
+        Jeedom : on n'ouvre que ce qui est sous le partage de Recalbox, pour
+        qu'un ordre malvenu ne puisse pas se faire lire /etc/shadow.
+        """
+        console = self.console(eq_id)
+        chemin = str(chemin or '')
+        if not chemin.startswith('/recalbox/share/') or '/..' in chemin:
+            raise RuntimeError('chemin d\'image refusé : %s' % chemin)
+        with console.verrou:
+            if console.client is None:
+                raise RuntimeError('console hors ligne')
+            sftp = console.client.open_sftp()
+            try:
+                if sftp.stat(chemin).st_size > limite:
+                    raise RuntimeError('image trop lourde')
+                with sftp.open(chemin, 'r') as f:
+                    octets = f.read(limite)
+            finally:
+                sftp.close()
+        return base64.b64encode(octets).decode('ascii')
+
+    def tout_arreter(self):
+        for console in self.consoles.values():
+            console.arreter()
+
+
+def tester(config):
+    """Ouvre une connexion le temps de dire si elle tient, et ce qu'il y a au bout."""
+    console = Console.__new__(Console)
+    console.nom = 'test'
+    console.hote = str(config.get('hote') or '').strip()
+    console.port = int(config.get('port') or 22)
+    console.utilisateur = str(config.get('utilisateur') or 'root')
+    console.motdepasse = str(config.get('motdepasse') or '')
+    console.cle = str(config.get('cle') or '').strip()
+    console.client = None
+    console.verrou = threading.Lock()
+    if not console.hote:
+        raise RuntimeError('aucune adresse indiquée')
+    debut = time.time()
+    console._connecter()
+    try:
+        code, sortie = console.executer_shell(
+            'echo "version=$(head -1 /recalbox/recalbox.version 2>/dev/null)"; '
+            'echo "hostname=$(hostname)"; '
+            'echo "mosquitto=$(command -v mosquitto_sub >/dev/null 2>&1 && echo 1 || echo 0)"; '
+            'echo "poste=$(command -v curl >/dev/null 2>&1 && echo curl || '
+            '(command -v wget >/dev/null 2>&1 && echo wget || echo aucun))"; '
+            'echo "swissknife=$([ -x %s ] && echo 1 || echo 0)"' % SWISSKNIFE, timeout=15)
+    finally:
+        console._fermer()
+    brut = lire_collecte(sortie)
+    brut['ms'] = int((time.time() - debut) * 1000)
+    brut['recalbox'] = '1' if brut.get('version') else '0'
+    return brut
+
+
+# ---------------------------------------------------------------------------
+# Le canal des ordres
+# ---------------------------------------------------------------------------
+
+def serveur_ordres(port, apikey, parc):
+    class Gestion(socketserver.StreamRequestHandler):
+        def handle(self):
+            ligne = self.rfile.readline(1048576).decode('utf-8', 'replace').strip()
+            try:
+                ordre = json.loads(ligne)
+                if ordre.get('apikey') != apikey:
+                    raise RuntimeError('clé refusée')
+                action = ordre.get('action')
+                reponse = {'ok': True}
+                if action == 'consoles':
+                    parc.definir(ordre.get('liste', []))
+                elif action == 'executer':
+                    reponse['resultat'] = parc.executer(
+                        ordre['eqId'], ordre['ordre'], ordre.get('valeur'))
+                elif action == 'evenement':
+                    parc.evenement(ordre['eqId'], ordre.get('event', ''), ordre.get('state', ''))
+                elif action == 'systemes':
+                    reponse['resultat'] = parc.systemes(ordre['eqId'])
+                elif action == 'jeux':
+                    reponse['resultat'] = parc.jeux(
+                        ordre['eqId'], ordre.get('systeme', ''), ordre.get('filtre', ''))
+                elif action == 'image':
+                    reponse['resultat'] = parc.image(ordre['eqId'], ordre.get('chemin', ''))
+                elif action == 'relais':
+                    parc.console(ordre['eqId'])._poser_relais()
+                elif action == 'tester':
+                    reponse['resultat'] = tester(ordre.get('console', {}))
+                elif action == 'ping':
+                    pass
+                else:
+                    raise RuntimeError('action inconnue : %s' % action)
+            except Exception as exc:
+                log.warning('ordre refusé : %s', exc)
+                reponse = {'ok': False, 'erreur': str(exc)}
+            self.wfile.write((json.dumps(reponse) + '\n').encode('utf-8'))
+
+    class Serveur(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    serveur = Serveur(('127.0.0.1', port), Gestion)
+    threading.Thread(target=serveur.serve_forever, daemon=True, name='ordres').start()
+    return serveur
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--socketport', type=int, required=True)
+    ap.add_argument('--callback', required=True, help='URL vue depuis le serveur Jeedom')
+    ap.add_argument('--callbacklan', required=True, help='URL vue depuis les consoles')
+    ap.add_argument('--apikey', required=True)
+    ap.add_argument('--pid', required=True)
+    ap.add_argument('--loglevel', default='info')
+    args = ap.parse_args()
+
+    niveaux = {'debug': logging.DEBUG, 'info': logging.INFO,
+               'warning': logging.WARNING, 'error': logging.ERROR}
+    logging.basicConfig(
+        level=niveaux.get(args.loglevel.lower(), logging.INFO),
+        format='[%(asctime)s][%(levelname)s] %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S', stream=sys.stdout)
+    logging.getLogger('paramiko').setLevel(logging.WARNING)
+
+    modele = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'agent',
+                          'jeedom-recalbox.sh')
+    with open(modele, 'r', encoding='utf-8') as f:
+        relais_modele = f.read()
+
+    jeedom = Jeedom(args.callback, args.apikey)
+    parc = Parc(jeedom, relais_modele, args.callbacklan, args.apikey)
+    serveur = serveur_ordres(args.socketport, args.apikey, parc)
+
+    with open(args.pid, 'w') as f:
+        f.write(str(os.getpid()))
+    log.info('démon démarré (pid %d, ordres sur 127.0.0.1:%d)', os.getpid(), args.socketport)
+
+    fin = threading.Event()
+
+    def arret(signum, frame):
+        log.info('arrêt demandé (signal %d)', signum)
+        fin.set()
+
+    signal.signal(signal.SIGTERM, arret)
+    signal.signal(signal.SIGINT, arret)
+    fin.wait()
+
+    parc.tout_arreter()
+    serveur.shutdown()
+    try:
+        os.unlink(args.pid)
+    except OSError:
+        pass
+    log.info('démon arrêté')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

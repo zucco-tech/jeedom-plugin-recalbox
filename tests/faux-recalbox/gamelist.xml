@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<gameList>
+  <game>
+    <path>./smw.smc</path>
+    <name>Super Mario World</name>
+    <favorite>true</favorite>
+  </game>
+  <game>
+    <path>./zelda &amp; co.smc</path>
+    <name>Zelda &amp; Co</name>
+  </game>
+</gameList>

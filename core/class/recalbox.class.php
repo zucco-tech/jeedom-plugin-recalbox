@@ -1,0 +1,1075 @@
+<?php
+/* This file is part of Jeedom.
+ *
+ * Jeedom is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Jeedom is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Jeedom. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+require_once __DIR__ . '/../../../../core/php/core.inc.php';
+
+/**
+ * Consoles Recalbox, en local.
+ *
+ * Le démon Python tient une connexion SSH avec chaque console, relève son
+ * état à intervalle régulier et poste les changements sur
+ * core/php/jeerecalbox.php. Un petit relais, posé sur la console, écoute le
+ * bus MQTT d'EmulationStation et fait remonter les événements du frontend au
+ * moment où ils arrivent. Rien ne passe par Internet.
+ */
+class recalbox extends eqLogic
+{
+    const PORT_DEFAUT = 55830;
+    const INTERVALLE_DEFAUT = 10;
+
+    /* Les commandes info.
+       logicalId => [nom, sous-type, unité, historisée par défaut] */
+    const INFOS = array(
+        'en_ligne'          => array('En ligne', 'binary', '', 0),
+        'etat'              => array('État', 'string', '', 0),
+        'jeu_en_cours'      => array('Jeu en cours', 'binary', '', 0),
+        'jeu'               => array('Jeu', 'string', '', 0),
+        'systeme'           => array('Système', 'string', '', 0),
+        'systeme_id'        => array('Identifiant système', 'string', '', 0),
+        'emulateur'         => array('Émulateur', 'string', '', 0),
+        'core'              => array('Core', 'string', '', 0),
+        'chemin_rom'        => array('Chemin du jeu', 'string', '', 0),
+        'image'             => array('Jaquette', 'string', '', 0),
+        'dernier_evenement' => array('Dernier événement', 'string', '', 0),
+        'frontend'          => array('Frontend actif', 'binary', '', 0),
+        'temperature'       => array('Température', 'numeric', '°C', 1),
+        'cpu'               => array('Charge CPU', 'numeric', '%', 1),
+        'memoire'           => array('Mémoire utilisée', 'numeric', '%', 0),
+        'disque_libre'      => array('Espace libre', 'numeric', 'Go', 0),
+        'disque_utilise'    => array('Disque utilisé', 'numeric', '%', 0),
+        'uptime'            => array('Temps de fonctionnement', 'numeric', 's', 0),
+        'version'           => array('Version Recalbox', 'string', '', 0),
+        'hostname'          => array('Nom réseau', 'string', '', 0),
+        'ip'                => array('Adresse IP', 'string', '', 0),
+        'volume'            => array('Volume', 'numeric', '%', 0),
+        'musique'           => array('Musique du menu', 'binary', '', 0),
+        'luminosite'        => array('Luminosité', 'numeric', '%', 0),
+    );
+
+    /* Les commandes action.
+       logicalId => [nom, sous-type, info liée, demander confirmation] */
+    const ACTIONS = array(
+        'rafraichir'          => array('Rafraîchir', 'other', '', 0),
+        'arreter'             => array('Éteindre', 'other', '', 1),
+        'redemarrer'          => array('Redémarrer', 'other', '', 1),
+        'quitter_jeu'         => array('Quitter le jeu', 'other', '', 0),
+        'redemarrer_frontend' => array('Redémarrer le frontend', 'other', '', 1),
+        'lancer_kodi'         => array('Lancer Kodi', 'other', '', 0),
+        'volume_regler'       => array('Régler le volume', 'slider', 'volume', 0),
+        'lancer_jeu'          => array('Lancer un jeu', 'message', '', 0),
+        'commande'            => array('Commande SSH', 'message', '', 1),
+        'ecran_on'            => array('Allumer l\'écran', 'other', '', 0),
+        'ecran_off'           => array('Éteindre l\'écran', 'other', '', 0),
+        'luminosite_regler'   => array('Régler la luminosité', 'slider', 'luminosite', 0),
+    );
+
+    /* Ces commandes ne sont créées que si la console a un écran piloté par le
+       système (petite borne, écran DSI, rétroéclairage). Sur un PC ou une box
+       branchée en HDMI, elles ne feraient rien : on ne les affiche pas. */
+    const COMMANDES_ECRAN = array('luminosite', 'ecran_on', 'ecran_off', 'luminosite_regler');
+
+    // ----------------------------------------------------------------
+    // Dépendances
+    // ----------------------------------------------------------------
+
+    private static function pythonVenv()
+    {
+        return realpath(__DIR__ . '/../..') . '/resources/python_venv/bin/python3';
+    }
+
+    public static function dependancy_info()
+    {
+        $retour = array();
+        $retour['log'] = 'recalbox_update';
+        $retour['progress_file'] = jeedom::getTmpFolder('recalbox') . '/dependency';
+        $retour['state'] = 'ok';
+        if (file_exists($retour['progress_file'])) {
+            $retour['state'] = 'in_progress';
+        } else {
+            /* Un venv peut exister sans que le module s'importe. */
+            $python = self::pythonVenv();
+            if (!file_exists($python)) {
+                $retour['state'] = 'nok';
+            } else {
+                exec(escapeshellarg($python) . ' -c "import paramiko" 2>&1', $sortie, $rc);
+                if ($rc !== 0) {
+                    $retour['state'] = 'nok';
+                }
+            }
+        }
+        return $retour;
+    }
+
+    public static function dependancy_install()
+    {
+        log::remove('recalbox_update');
+        return array(
+            'script' => realpath(__DIR__ . '/../..') . '/resources/install_apt.sh '
+                . jeedom::getTmpFolder('recalbox') . '/dependency',
+            'log' => log::getPathToLog('recalbox_update'),
+        );
+    }
+
+    // ----------------------------------------------------------------
+    // Démon
+    // ----------------------------------------------------------------
+
+    public static function portDemon()
+    {
+        $p = (int) config::byKey('socketport', 'recalbox', self::PORT_DEFAUT);
+        return ($p > 1024 && $p < 65536) ? $p : self::PORT_DEFAUT;
+    }
+
+    /**
+     * L'adresse de Jeedom telle que les consoles la voient.
+     *
+     * Le relais posté sur la console appelle Jeedom par le réseau : une URL
+     * en 127.0.0.1, bonne pour le démon, ne mène nulle part depuis une
+     * Recalbox. On prend donc l'accès interne du coeur, et l'utilisateur peut
+     * l'imposer si son installation est particulière (conteneur, port publié,
+     * plusieurs interfaces).
+     */
+    public static function urlJeedom()
+    {
+        $forcee = trim((string) config::byKey('urljeedom', 'recalbox', ''));
+        if ($forcee !== '') {
+            return rtrim($forcee, '/');
+        }
+        return rtrim(network::getNetworkAccess('internal'), '/');
+    }
+
+    private static function fichierPid()
+    {
+        return jeedom::getTmpFolder('recalbox') . '/deamon.pid';
+    }
+
+    /**
+     * Ce processus est-il notre démon ?
+     *
+     * On lit /proc plutôt que posix_getsid() : dans un conteneur, un
+     * processus lancé depuis PHP peut se trouver en session 0, valeur fausse
+     * au sens booléen. Et on exige un interpréteur Python qui exécute le
+     * script, pas une simple mention du chemin : un shell ou un éditeur
+     * ouvert sur recalboxd.py ne doit jamais être pris pour lui.
+     */
+    private static function estNotreDemon($numero)
+    {
+        $numero = (int) $numero;
+        if ($numero <= 0 || !file_exists('/proc/' . $numero . '/cmdline')) {
+            return false;
+        }
+        $ligne = @file_get_contents('/proc/' . $numero . '/cmdline');
+        if ($ligne === false || $ligne === '') {
+            return false;
+        }
+        $args = explode("\0", rtrim($ligne, "\0"));
+        return count($args) >= 2
+            && strpos(basename($args[0]), 'python') === 0
+            && substr($args[1], -strlen('/recalboxd.py')) === '/recalboxd.py';
+    }
+
+    /* Les démons en vie, fichier de PID ou pas : un orphelin dont le fichier a
+       disparu tient encore le port des ordres. */
+    private static function demonsVivants()
+    {
+        $trouves = array();
+        foreach (glob('/proc/[0-9]*', GLOB_ONLYDIR) as $dossier) {
+            $numero = (int) basename($dossier);
+            if (self::estNotreDemon($numero)) {
+                $trouves[] = $numero;
+            }
+        }
+        return $trouves;
+    }
+
+    public static function deamon_info()
+    {
+        $retour = array('log' => 'recalbox', 'state' => 'nok', 'launchable' => 'ok');
+        $pid = self::fichierPid();
+        if (file_exists($pid)) {
+            $numero = trim(file_get_contents($pid));
+            if (self::estNotreDemon($numero)) {
+                $retour['state'] = 'ok';
+            } elseif ($numero !== '') {
+                @unlink($pid);
+            }
+        }
+        if (self::dependancy_info()['state'] != 'ok') {
+            $retour['launchable'] = 'nok';
+            $retour['launchable_message'] = __('Dépendances non installées', __FILE__);
+        }
+        return $retour;
+    }
+
+    public static function deamon_start()
+    {
+        self::deamon_stop();
+        $info = self::deamon_info();
+        if ($info['launchable'] != 'ok') {
+            throw new Exception(__('Veuillez vérifier la configuration', __FILE__)
+                . ' : ' . ($info['launchable_message'] ?? ''));
+        }
+
+        $chemin = '/plugins/recalbox/core/php/jeerecalbox.php';
+        $callback = network::getNetworkAccess('internal', 'http:127.0.0.1:port:comp') . $chemin;
+        $callbackLan = self::urlJeedom() . $chemin;
+        $demon = realpath(__DIR__ . '/../..') . '/resources/recalboxd/recalboxd.py';
+
+        /* La clé d'API figure sur la ligne de commande, donc dans la liste des
+           processus : elle est propre au plugin et ne sert qu'à lui. On ne
+           l'écrit pas dans le journal. */
+        $cmd = system::getCmdPython3('recalbox') . escapeshellarg($demon)
+            . ' --socketport ' . self::portDemon()
+            . ' --callback ' . escapeshellarg($callback)
+            . ' --callbacklan ' . escapeshellarg($callbackLan)
+            . ' --pid ' . escapeshellarg(self::fichierPid())
+            . ' --loglevel ' . log::convertLogLevel(log::getLogLevel('recalbox'));
+        log::add('recalbox', 'info', __('Démarrage du démon', __FILE__) . ' : ' . $cmd . ' --apikey ***');
+        $cmd .= ' --apikey ' . escapeshellarg(jeedom::getApiKey('recalbox'));
+        exec($cmd . ' >> ' . log::getPathToLog('recalbox_daemon') . ' 2>&1 &');
+
+        for ($i = 0; $i < 30; $i++) {
+            if (self::deamon_info()['state'] == 'ok' && self::parler(array('action' => 'ping'), false)) {
+                break;
+            }
+            sleep(1);
+        }
+        if ($i >= 30) {
+            log::add('recalbox', 'error',
+                __('Impossible de démarrer le démon, consultez le journal recalbox_daemon', __FILE__),
+                'unableStartDeamon');
+            return false;
+        }
+        message::removeAll('recalbox', 'unableStartDeamon');
+        self::transmettreParc();
+        log::add('recalbox', 'info', __('Démon démarré', __FILE__));
+        return true;
+    }
+
+    public static function deamon_stop()
+    {
+        /* Pas de system::kill() sur un motif : il abat tout processus dont la
+           ligne de commande contient le motif, shells et éditeurs compris. On
+           ne vise que des numéros vérifiés un par un. */
+        foreach (self::demonsVivants() as $numero) {
+            posix_kill($numero, 15);
+        }
+        for ($i = 0; $i < 10 && count(self::demonsVivants()) > 0; $i++) {
+            usleep(300000);
+        }
+        foreach (self::demonsVivants() as $numero) {
+            posix_kill($numero, 9);
+        }
+        @unlink(self::fichierPid());
+        self::marquerHorsLigne();
+    }
+
+    /* Sans démon, plus personne ne sait si les consoles répondent : on ne
+       laisse pas « en ligne » affiché sur une information que rien ne tient
+       plus à jour. Le démon remettra 1 en se reconnectant. */
+    public static function marquerHorsLigne()
+    {
+        foreach (eqLogic::byType('recalbox') as $eqLogic) {
+            $eqLogic->checkAndUpdateCmd('en_ligne', 0);
+            $eqLogic->checkAndUpdateCmd('etat', __('Hors ligne', __FILE__));
+            $eqLogic->checkAndUpdateCmd('jeu_en_cours', 0);
+        }
+    }
+
+    /* Un démon qui meurt sans passer par deamon_stop() — plantage, kill — ne
+       prévient personne. Jeedom le relancera ; d'ici là, on corrige
+       l'affichage. */
+    public static function cron5()
+    {
+        if (self::deamon_info()['state'] != 'ok') {
+            self::marquerHorsLigne();
+        }
+    }
+
+    /**
+     * Une console injoignable a peut-être simplement changé d'adresse : en
+     * DHCP, un bail qui expire suffit. On redemande au réseau où elle est,
+     * par son nom, et on corrige l'équipement sans rien demander.
+     */
+    public static function cron15()
+    {
+        if (self::deamon_info()['state'] != 'ok') {
+            return;
+        }
+        $decouverts = null;
+        foreach (eqLogic::byType('recalbox', true) as $eqLogic) {
+            $enLigne = $eqLogic->getCmd('info', 'en_ligne');
+            if (is_object($enLigne) && (int) $enLigne->execCmd() === 1) {
+                continue;
+            }
+            $hote = trim($eqLogic->getConfiguration('hote', ''));
+            /* Une console déclarée par son nom se retrouve toute seule : ce
+               sont les adresses figées qui vieillissent. */
+            if ($hote === '' || !filter_var($hote, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                continue;
+            }
+            $nomCmd = $eqLogic->getCmd('info', 'hostname');
+            $nomReseau = is_object($nomCmd) ? trim((string) $nomCmd->execCmd()) : '';
+            if ($nomReseau === '') {
+                continue;   // jamais vue en ligne : on ne sait pas qui chercher
+            }
+            if ($decouverts === null) {
+                $decouverts = self::decouvrir();
+            }
+            foreach ($decouverts as $console) {
+                if (strcasecmp($console['hote'], $nomReseau) !== 0 || $console['ip'] === $hote) {
+                    continue;
+                }
+                $eqLogic->setConfiguration('hote', $console['ip']);
+                $eqLogic->save();
+                $texte = sprintf(__('%1$s a changé d\'adresse : %2$s devient %3$s', __FILE__),
+                    $eqLogic->getName(), $hote, $console['ip']);
+                log::add('recalbox', 'info', $texte);
+                message::add('recalbox', $texte);
+                break;
+            }
+        }
+    }
+
+    // ----------------------------------------------------------------
+    // Dialogue avec le démon
+    // ----------------------------------------------------------------
+
+    /**
+     * Envoie un ordre au démon et lit sa réponse.
+     * Renvoie la réponse décodée, ou false si le démon ne répond pas (et lève
+     * une exception si $_exception est vrai).
+     */
+    public static function parler($_ordre, $_exception = true)
+    {
+        $_ordre['apikey'] = jeedom::getApiKey('recalbox');
+        $socket = @fsockopen('127.0.0.1', self::portDemon(), $errno, $errstr, 3);
+        if (!$socket) {
+            if ($_exception) {
+                throw new Exception(__('Le démon Recalbox ne répond pas', __FILE__));
+            }
+            return false;
+        }
+        /* Lister les jeux d'un gros système demande d'aller lire un fichier
+           sur la console : on laisse au démon le temps de le faire. */
+        stream_set_timeout($socket, 90);
+        fwrite($socket, json_encode($_ordre) . "\n");
+        $ligne = fgets($socket, 8 * 1024 * 1024);
+        fclose($socket);
+        $reponse = json_decode((string) $ligne, true);
+        if (!is_array($reponse)) {
+            if ($_exception) {
+                throw new Exception(__('Réponse illisible du démon', __FILE__));
+            }
+            return false;
+        }
+        if (empty($reponse['ok']) && $_exception) {
+            throw new Exception($reponse['erreur'] ?? __('Ordre refusé par le démon', __FILE__));
+        }
+        return $reponse;
+    }
+
+    /* Le démon ne connaît que ce qu'on lui dit : la liste complète des
+       consoles actives, à chaque démarrage et à chaque sauvegarde. */
+    public static function transmettreParc()
+    {
+        if (self::deamon_info()['state'] != 'ok') {
+            return;
+        }
+        $liste = array();
+        foreach (eqLogic::byType('recalbox', true) as $eqLogic) {
+            $hote = trim($eqLogic->getConfiguration('hote', ''));
+            if ($hote === '') {
+                continue;
+            }
+            $liste[] = array(
+                'id'           => $eqLogic->getId(),
+                'name'         => $eqLogic->getName(),
+                'hote'         => $hote,
+                'port'         => (int) $eqLogic->getConfiguration('port', 22),
+                'utilisateur'  => $eqLogic->getConfiguration('utilisateur', 'root'),
+                'motdepasse'   => (string) utils::decrypt($eqLogic->getConfiguration('motdepasse', '')),
+                'cle'          => trim($eqLogic->getConfiguration('cle', '')),
+                'intervalle'   => (int) $eqLogic->getConfiguration('intervalle', self::INTERVALLE_DEFAUT),
+                'relais'       => (int) $eqLogic->getConfiguration('relais', 1),
+            );
+        }
+        try {
+            self::parler(array('action' => 'consoles', 'liste' => $liste));
+        } catch (Exception $e) {
+            log::add('recalbox', 'error', __('Transmission du parc impossible', __FILE__) . ' : ' . $e->getMessage());
+        }
+    }
+
+    /* « Tester la connexion » : le démon ouvre une session SSH et rapporte ce
+       qu'il trouve au bout — version de Recalbox, présence de mosquitto et de
+       quoi poster vers Jeedom. */
+    public static function tester($_console)
+    {
+        $reponse = self::parler(array('action' => 'tester', 'console' => array(
+            'hote'        => trim((string) ($_console['hote'] ?? '')),
+            'port'        => (int) ($_console['port'] ?? 22),
+            'utilisateur' => (string) ($_console['utilisateur'] ?? 'root'),
+            'motdepasse'  => (string) ($_console['motdepasse'] ?? ''),
+            'cle'         => (string) ($_console['cle'] ?? ''),
+        )));
+        return $reponse['resultat'] ?? array();
+    }
+
+    // ----------------------------------------------------------------
+    // Découverte réseau
+    // ----------------------------------------------------------------
+
+    /**
+     * Le préfixe /24 du réseau local du serveur, ex. « 192.168.1 ».
+     * Lu dans la table de routage (aucun paquet émis), avec repli sur
+     * hostname -I, puis sur 192.168.1 faute de mieux.
+     */
+    public static function sousReseauLocal()
+    {
+        $ip = '';
+        $sortie = array();
+        @exec('ip -o -4 route get 1.1.1.1 2>/dev/null', $sortie);
+        if (!empty($sortie) && preg_match('/src\s+(\d+\.\d+\.\d+\.\d+)/', $sortie[0], $m)) {
+            $ip = $m[1];
+        }
+        if ($ip === '') {
+            $s2 = array();
+            @exec('hostname -I 2>/dev/null', $s2);
+            if (!empty($s2)) {
+                foreach (preg_split('/\s+/', trim($s2[0])) as $cand) {
+                    if (filter_var($cand, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && strpos($cand, '127.') !== 0) {
+                        $ip = $cand;
+                        break;
+                    }
+                }
+            }
+        }
+        if ($ip !== '' && preg_match('/^(\d+\.\d+\.\d+)\.\d+$/', $ip, $m)) {
+            return $m[1];
+        }
+        return '192.168.1';
+    }
+
+    /**
+     * Détection automatique, sans rien demander à personne.
+     *
+     * Recalbox s'annonce sur le réseau en mDNS (le « .local » des imprimantes
+     * et des NAS) : une question posée au groupe multicast suffit, et les
+     * consoles répondent avec leur nom et leur adresse. C'est immédiat, là où
+     * un balayage complet prend une vingtaine de secondes.
+     *
+     * On y ajoute les noms usuels résolus par le système, puis on confirme
+     * chaque candidat : SSH ouvert, et console reconnue.
+     */
+    public static function decouvrir()
+    {
+        $candidats = self::mdns();
+
+        /* Le nom par défaut d'une Recalbox, au cas où le mDNS soit filtré mais
+           que le résolveur du système, lui, sache répondre. */
+        foreach (array('recalbox.local', 'recalbox', 'RECALBOX.local') as $nom) {
+            $ip = @gethostbyname($nom);
+            if ($ip !== $nom && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                $candidats[$ip] = $candidats[$ip] ?? rtrim($nom, '.');
+            }
+        }
+        return self::confirmer($candidats);
+    }
+
+    /**
+     * Interroge le réseau en mDNS et renvoie les hôtes entendus (ip => nom).
+     *
+     * On pose la question avec le bit « réponse en unicast » : les réponses
+     * arrivent alors sur notre socket, sans avoir à rejoindre le groupe
+     * multicast ni à disputer le port 5353 à un avahi-daemon déjà en place.
+     */
+    private static function mdns($_attente = 2.0)
+    {
+        $questions = array(
+            array('_ssh._tcp.local', 12),          // PTR : les machines qui offrent SSH
+            array('_workstation._tcp.local', 12),  // PTR : ce qu'annonce Avahi côté Recalbox
+            array('recalbox.local', 1),            // A : la console au nom par défaut
+        );
+
+        $socket = @stream_socket_client('udp://224.0.0.251:5353', $errno, $errstr, 1,
+            STREAM_CLIENT_CONNECT);
+        if (!$socket) {
+            log::add('recalbox', 'debug', 'mDNS indisponible : ' . $errstr);
+            return array();
+        }
+        stream_set_blocking($socket, false);
+        foreach ($questions as $q) {
+            fwrite($socket, self::requeteMdns($q[0], $q[1]));
+        }
+
+        $hotes = array();
+        $fin = microtime(true) + $_attente;
+        while (microtime(true) < $fin) {
+            $reste = $fin - microtime(true);
+            $lire = array($socket);
+            $ecrire = null;
+            $erreur = null;
+            $sec = (int) $reste;
+            if (@stream_select($lire, $ecrire, $erreur, $sec, (int) (($reste - $sec) * 1e6)) < 1) {
+                continue;
+            }
+            $paquet = @fread($socket, 4096);
+            if ($paquet === false || strlen($paquet) < 12) {
+                continue;
+            }
+            foreach (self::lireReponseMdns($paquet) as $nom => $ip) {
+                $hotes[$ip] = $nom;
+            }
+        }
+        fclose($socket);
+        return $hotes;
+    }
+
+    /* Une question DNS, en-tête compris. La classe porte le bit 0x8000 :
+       « répondez-moi directement ». */
+    private static function requeteMdns($_nom, $_type)
+    {
+        $qname = '';
+        foreach (explode('.', trim($_nom, '.')) as $etiquette) {
+            $qname .= chr(strlen($etiquette)) . $etiquette;
+        }
+        $qname .= "\0";
+        return pack('nnnnnn', 0, 0, 1, 0, 0, 0) . $qname . pack('nn', $_type, 0x8001);
+    }
+
+    /* Les enregistrements A d'une réponse mDNS, en nom => adresse. Les PTR et
+       les SRV ne nous servent qu'à savoir qui a parlé : c'est l'adresse qui
+       nous intéresse, et elle est dans le A. */
+    private static function lireReponseMdns($_paquet)
+    {
+        $trouves = array();
+        $position = 12;
+        $entete = unpack('nid/nflags/nqd/nan/nns/nar', substr($_paquet, 0, 12));
+        $total = $entete['qd'] + $entete['an'] + $entete['ns'] + $entete['ar'];
+        for ($i = 0; $i < $entete['qd']; $i++) {
+            self::lireNomDns($_paquet, $position);
+            $position += 4;
+        }
+        for ($i = 0; $i < $total - $entete['qd']; $i++) {
+            $nom = self::lireNomDns($_paquet, $position);
+            if ($position + 10 > strlen($_paquet)) {
+                break;
+            }
+            $champs = unpack('ntype/nclasse/Nttl/nlongueur', substr($_paquet, $position, 10));
+            $position += 10;
+            $donnees = substr($_paquet, $position, $champs['longueur']);
+            $position += $champs['longueur'];
+            if ($champs['type'] == 1 && strlen($donnees) == 4) {   // A
+                $ip = inet_ntop($donnees);
+                if ($ip !== false && strpos($ip, '169.254.') !== 0) {
+                    $trouves[preg_replace('/\.local\.?$/', '', $nom)] = $ip;
+                }
+            }
+        }
+        return $trouves;
+    }
+
+    /* Un nom DNS, pointeurs de compression compris. $_position avance. */
+    private static function lireNomDns($_paquet, &$_position)
+    {
+        $etiquettes = array();
+        $saut = null;
+        $garde = 0;
+        while ($_position < strlen($_paquet) && $garde++ < 128) {
+            $longueur = ord($_paquet[$_position]);
+            if ($longueur === 0) {
+                $_position++;
+                break;
+            }
+            if (($longueur & 0xC0) === 0xC0) {
+                /* Pointeur : on va lire ailleurs, et on ne revient pas —
+                   la position rendue est celle d'après le pointeur. */
+                $cible = (($longueur & 0x3F) << 8) | ord($_paquet[$_position + 1]);
+                if ($saut === null) {
+                    $saut = $_position + 2;
+                }
+                $_position = $cible;
+                continue;
+            }
+            $etiquettes[] = substr($_paquet, $_position + 1, $longueur);
+            $_position += $longueur + 1;
+        }
+        if ($saut !== null) {
+            $_position = $saut;
+        }
+        return implode('.', $etiquettes);
+    }
+
+    /**
+     * Des candidats à la liste finale : on ne garde que ce qui ouvre le SSH,
+     * et on dit pour chacun si c'est bien une Recalbox.
+     */
+    private static function confirmer($_candidats)
+    {
+        $connus = self::adressesConnues();
+        $trouves = array();
+        foreach ($_candidats as $ip => $nom) {
+            $sock = @fsockopen($ip, 22, $errno, $errstr, 1);
+            if (!$sock) {
+                continue;
+            }
+            fclose($sock);
+            $titre = '';
+            $certain = stripos($nom, 'recalbox') !== false || self::estRecalbox($ip, $titre);
+            if (!$certain) {
+                continue;
+            }
+            $trouves[$ip] = array(
+                'ip'      => $ip,
+                'hote'    => $nom,
+                'nom'     => $nom !== '' ? $nom : ($titre !== '' ? $titre : 'Recalbox ' . $ip),
+                'connu'   => $connus[$ip] ?? ($connus[$nom] ?? ''),
+                'certain' => true,
+            );
+        }
+        usort($trouves, function ($a, $b) {
+            return self::dernierOctet($a['ip']) - self::dernierOctet($b['ip']);
+        });
+        return $trouves;
+    }
+
+    /**
+     * Balaie un /24 à la recherche de consoles Recalbox : SSH ouvert, puis
+     * confirmation par le gestionnaire web, dont la page d'accueil se nomme.
+     * Les connexions partent en parallèle, sans blocage : un /24 tient en
+     * quelques secondes. Aucune donnée ne quitte le réseau local.
+     */
+    public static function scanReseau($_base)
+    {
+        $base = trim((string) $_base);
+        if (!preg_match('/^\d{1,3}\.\d{1,3}\.\d{1,3}$/', $base)) {
+            throw new Exception(__('Plage de recherche invalide (attendu : 192.168.1)', __FILE__));
+        }
+        $connus = self::adressesConnues();
+
+        $ouverts = self::portsOuverts($base, array(22, 80));
+        $trouves = array();
+        foreach ($ouverts as $ip => $ports) {
+            if (!isset($ports[22])) {
+                continue;   // sans SSH, le plugin n'a rien à dire à la machine
+            }
+            $nom = '';
+            $certitude = isset($ports[80]) ? self::estRecalbox($ip, $nom) : false;
+            $hote = @gethostbyaddr($ip);
+            if ($hote === $ip) {
+                $hote = '';
+            }
+            if (!$certitude && stripos($hote, 'recalbox') === false) {
+                continue;   // une machine avec SSH n'est pas une console
+            }
+            $trouves[] = array(
+                'ip'      => $ip,
+                'hote'    => $hote,
+                'nom'     => $nom !== '' ? $nom : ($hote !== '' ? $hote : 'Recalbox ' . $ip),
+                'connu'   => isset($connus[$ip]) ? $connus[$ip] : '',
+                'certain' => $certitude,
+            );
+        }
+        usort($trouves, function ($a, $b) {
+            return self::dernierOctet($a['ip']) - self::dernierOctet($b['ip']);
+        });
+        return $trouves;
+    }
+
+    /* Les ports ouverts d'un /24, testés tous en même temps. */
+    private static function portsOuverts($_base, $_ports)
+    {
+        $cibles = array();
+        for ($h = 1; $h <= 254; $h++) {
+            foreach ($_ports as $p) {
+                $cibles[] = array($_base . '.' . $h, $p);
+            }
+        }
+        $ouverts = array();
+        $lot = 200;
+        $timeout = 0.5;
+        for ($i = 0; $i < count($cibles); $i += $lot) {
+            $pending = array();
+            foreach (array_slice($cibles, $i, $lot) as $c) {
+                $s = @stream_socket_client('tcp://' . $c[0] . ':' . $c[1], $errno, $errstr, 0,
+                    STREAM_CLIENT_ASYNC_CONNECT | STREAM_CLIENT_CONNECT);
+                if ($s !== false) {
+                    stream_set_blocking($s, false);
+                    $pending[(int) $s] = array('s' => $s, 'ip' => $c[0], 'port' => $c[1]);
+                }
+            }
+            $fin = microtime(true) + $timeout;
+            while (!empty($pending)) {
+                $reste = $fin - microtime(true);
+                if ($reste <= 0) {
+                    break;
+                }
+                $w = array();
+                $e = array();
+                foreach ($pending as $p) {
+                    $w[] = $p['s'];
+                    $e[] = $p['s'];
+                }
+                $r = null;
+                $sec = (int) $reste;
+                $n = @stream_select($r, $w, $e, $sec, (int) (($reste - $sec) * 1e6));
+                if ($n === false || $n === 0) {
+                    break;
+                }
+                /* Écrivable = connexion aboutie OU refusée : le nom du pair,
+                   vide sur un refus, tranche entre les deux. */
+                foreach ($w as $s) {
+                    $id = (int) $s;
+                    if (!isset($pending[$id])) {
+                        continue;
+                    }
+                    $peer = @stream_socket_get_name($s, true);
+                    if (is_string($peer) && $peer !== '') {
+                        $ouverts[$pending[$id]['ip']][$pending[$id]['port']] = true;
+                    }
+                    @fclose($s);
+                    unset($pending[$id]);
+                }
+                foreach ($e as $s) {
+                    $id = (int) $s;
+                    if (isset($pending[$id])) {
+                        @fclose($s);
+                        unset($pending[$id]);
+                    }
+                }
+            }
+            foreach ($pending as $p) {
+                @fclose($p['s']);
+            }
+        }
+        return $ouverts;
+    }
+
+    /* Le gestionnaire web de Recalbox se présente dans sa page d'accueil : on
+       y lit aussi le nom que la console se donne, s'il y figure. */
+    private static function estRecalbox($_ip, &$_nom)
+    {
+        $contexte = stream_context_create(array('http' => array(
+            'timeout' => 2, 'ignore_errors' => true, 'header' => "Connection: close\r\n",
+        )));
+        $page = @file_get_contents('http://' . $_ip . '/', false, $contexte, 0, 20000);
+        if ($page === false || stripos($page, 'recalbox') === false) {
+            return false;
+        }
+        if (preg_match('#<title>\s*([^<]{1,60}?)\s*</title>#i', $page, $m)) {
+            $_nom = trim($m[1]);
+        }
+        return true;
+    }
+
+    /* Dernier octet d'une IP, pour trier. */
+    private static function dernierOctet($_ip)
+    {
+        return (int) substr(strrchr($_ip, '.'), 1);
+    }
+
+    /* Les adresses déjà portées par un équipement, associées à son nom. Sert
+       au scan (marquer « déjà ajoutée ») et à l'import (ignorer un doublon). */
+    private static function adressesConnues()
+    {
+        $connus = array();
+        foreach (eqLogic::byType('recalbox') as $eq) {
+            $hote = trim($eq->getConfiguration('hote', ''));
+            if ($hote !== '') {
+                $connus[$hote] = $eq->getName();
+            }
+        }
+        return $connus;
+    }
+
+    /**
+     * Crée un équipement par console de la liste. Une adresse déjà connue est
+     * ignorée. Le save() habituel chiffre le mot de passe (preSave) et crée
+     * les commandes (postSave). Renvoie l'issue de chaque ligne.
+     */
+    public static function importer($_liste, $_objet = null)
+    {
+        if (!is_array($_liste) || count($_liste) === 0) {
+            throw new Exception(__('Aucune console à ajouter', __FILE__));
+        }
+        $connus = self::adressesConnues();
+        $resultats = array();
+        foreach ($_liste as $item) {
+            $hote = trim((string) ($item['hote'] ?? ''));
+            if ($hote === '') {
+                $resultats[] = array('hote' => $hote, 'ok' => false,
+                    'message' => __('Adresse vide', __FILE__));
+                continue;
+            }
+            if (isset($connus[$hote])) {
+                $resultats[] = array('hote' => $hote, 'ok' => false,
+                    'message' => __('Déjà présente, ignorée', __FILE__));
+                continue;
+            }
+            $eq = new recalbox();
+            $eq->setEqType_name('recalbox');
+            $eq->setName(trim((string) ($item['nom'] ?? '')) ?: ('Recalbox ' . $hote));
+            $eq->setIsEnable(1);
+            $eq->setIsVisible(1);
+            if ($_objet !== null && $_objet !== '' && is_numeric($_objet)) {
+                $eq->setObject_id($_objet);
+            }
+            $eq->setConfiguration('hote', $hote);
+            $eq->setConfiguration('port', (int) ($item['port'] ?? 22));
+            $eq->setConfiguration('utilisateur', (string) ($item['utilisateur'] ?? 'root'));
+            if (!empty($item['motdepasse'])) {
+                $eq->setConfiguration('motdepasse', (string) $item['motdepasse']); // preSave() le chiffre
+            }
+            try {
+                $eq->save();
+                $connus[$hote] = $eq->getName();
+                $resultats[] = array('hote' => $hote, 'ok' => true, 'id' => $eq->getId(),
+                    'nom' => $eq->getName(), 'nb_cmd' => count($eq->getCmd()));
+            } catch (Exception $ex) {
+                $resultats[] = array('hote' => $hote, 'ok' => false, 'message' => $ex->getMessage());
+            }
+        }
+        return $resultats;
+    }
+
+    // ----------------------------------------------------------------
+    // La jaquette du jeu en cours
+    // ----------------------------------------------------------------
+
+    /**
+     * Rapatrie l'image du jeu en cours et renvoie son chemin local, ou une
+     * chaîne vide. Les jaquettes vivent sur la console : le démon va la lire
+     * en SFTP, et on la garde ici tant que le jeu ne change pas — un
+     * dashboard ouvert redemande l'image à chaque rafraîchissement.
+     */
+    public static function imageJeu($_eqLogic)
+    {
+        $cmd = $_eqLogic->getCmd('info', 'image');
+        $chemin = is_object($cmd) ? (string) $cmd->execCmd() : '';
+        if ($chemin === '') {
+            return '';
+        }
+        $dossier = jeedom::getTmpFolder('recalbox');
+        $extension = strtolower(pathinfo($chemin, PATHINFO_EXTENSION));
+        if (!in_array($extension, array('png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'))) {
+            $extension = 'png';
+        }
+        $local = $dossier . '/img_' . $_eqLogic->getId() . '_' . md5($chemin) . '.' . $extension;
+        if (file_exists($local) && filesize($local) > 0) {
+            return $local;
+        }
+        $reponse = self::parler(array(
+            'action' => 'image', 'eqId' => $_eqLogic->getId(), 'chemin' => $chemin,
+        ), false);
+        if (!is_array($reponse) || empty($reponse['ok']) || empty($reponse['resultat'])) {
+            return '';
+        }
+        $octets = base64_decode((string) $reponse['resultat'], true);
+        if ($octets === false || $octets === '') {
+            return '';
+        }
+        /* Une jaquette par jeu et par console : on retire les précédentes
+           plutôt que de laisser le dossier temporaire grossir. */
+        foreach (glob($dossier . '/img_' . $_eqLogic->getId() . '_*') as $vieux) {
+            @unlink($vieux);
+        }
+        file_put_contents($local, $octets);
+        return $local;
+    }
+
+    // ----------------------------------------------------------------
+    // Équipement
+    // ----------------------------------------------------------------
+
+    public function aEcran()
+    {
+        return (int) $this->getConfiguration('ecran', 0) === 1;
+    }
+
+    public function preSave()
+    {
+        if (trim((string) $this->getConfiguration('utilisateur', '')) === '') {
+            $this->setConfiguration('utilisateur', 'root');
+        }
+        if ((int) $this->getConfiguration('port', 0) <= 0) {
+            $this->setConfiguration('port', 22);
+        }
+        if ((int) $this->getConfiguration('intervalle', 0) < 5) {
+            $this->setConfiguration('intervalle', self::INTERVALLE_DEFAUT);
+        }
+        if ($this->getConfiguration('relais', null) === null) {
+            $this->setConfiguration('relais', 1);
+        }
+        /* Le mot de passe SSH est chiffré en base avec la clé de
+           l'installation. $_encryptConfigKey ne couvre que la configuration du
+           plugin, pas celle d'un équipement : on chiffre nous-mêmes.
+           utils::encrypt() laisse intacte une valeur déjà chiffrée
+           (« crypt:… »), une sauvegarde sans changement ne la rechiffre donc
+           pas. */
+        $mdp = (string) $this->getConfiguration('motdepasse', '');
+        if ($mdp !== '') {
+            $this->setConfiguration('motdepasse', utils::encrypt($mdp));
+        }
+    }
+
+    public function postSave()
+    {
+        $ordre = 0;
+        $ecran = $this->aEcran();
+        foreach (self::INFOS as $logical => $def) {
+            $cmd = $this->getCmd('info', $logical);
+            if (!$ecran && in_array($logical, self::COMMANDES_ECRAN)) {
+                if (is_object($cmd)) {
+                    $cmd->remove();
+                }
+                continue;
+            }
+            if (!is_object($cmd)) {
+                $cmd = new recalboxCmd();
+                $cmd->setLogicalId($logical);
+                $cmd->setEqLogic_id($this->getId());
+                $cmd->setName(__($def[0], __FILE__));
+                $cmd->setType('info');
+                $cmd->setSubType($def[1]);
+                $cmd->setUnite($def[2]);
+                $cmd->setIsHistorized($def[3]);
+                $cmd->setOrder($ordre);
+                if ($logical == 'image') {
+                    /* Gabarit du plugin : core/template/<version>/cmd.info.string.jaquette.html */
+                    $cmd->setTemplate('dashboard', 'recalbox::jaquette');
+                    $cmd->setTemplate('mobile', 'recalbox::jaquette');
+                    $cmd->setDisplay('showNameOndashboard', 0);
+                    $cmd->setDisplay('showNameOnmobile', 0);
+                }
+                if (in_array($logical, array('systeme_id', 'core', 'chemin_rom', 'uptime'))) {
+                    /* Utiles aux scénarios, encombrants sur un dashboard. */
+                    $cmd->setIsVisible(0);
+                }
+                $cmd->save();
+            }
+            $ordre++;
+        }
+        foreach (self::ACTIONS as $logical => $def) {
+            $cmd = $this->getCmd('action', $logical);
+            if (!$ecran && in_array($logical, self::COMMANDES_ECRAN)) {
+                if (is_object($cmd)) {
+                    $cmd->remove();
+                }
+                continue;
+            }
+            if (!is_object($cmd)) {
+                $cmd = new recalboxCmd();
+                $cmd->setLogicalId($logical);
+                $cmd->setEqLogic_id($this->getId());
+                $cmd->setName(__($def[0], __FILE__));
+                $cmd->setType('action');
+                $cmd->setSubType($def[1]);
+                if ($def[1] == 'slider') {
+                    $cmd->setConfiguration('minValue', 0);
+                    $cmd->setConfiguration('maxValue', 100);
+                }
+                if ($def[3]) {
+                    $cmd->setConfiguration('actionConfirm', 1);
+                }
+                if ($logical == 'commande') {
+                    /* Une commande shell arbitraire n'a rien à faire sur un
+                       dashboard : elle sert aux scénarios. */
+                    $cmd->setIsVisible(0);
+                }
+                $cmd->setOrder($ordre);
+                if ($def[2] !== '') {
+                    $info = $this->getCmd('info', $def[2]);
+                    if (is_object($info)) {
+                        $cmd->setValue($info->getId());
+                    }
+                }
+                $cmd->save();
+            }
+            $ordre++;
+        }
+        self::transmettreParc();
+    }
+
+    public function preRemove()
+    {
+        /* Le relais vit sur la console : on le retire tant qu'on sait encore
+           où elle est. Si elle est éteinte, il restera là — sans Jeedom à
+           l'autre bout, il ne fera que des appels sans réponse. */
+        if ((int) $this->getConfiguration('relais', 1) === 1
+            && self::deamon_info()['state'] == 'ok') {
+            try {
+                self::parler(array('action' => 'executer', 'eqId' => $this->getId(),
+                    'ordre' => 'retirer_relais'));
+            } catch (Exception $e) {
+                log::add('recalbox', 'info', __('Relais non retiré', __FILE__)
+                    . ' (' . $this->getName() . ') : ' . $e->getMessage());
+            }
+        }
+    }
+
+    public function postRemove()
+    {
+        foreach (glob(jeedom::getTmpFolder('recalbox') . '/img_' . $this->getId() . '_*') as $vieux) {
+            @unlink($vieux);
+        }
+        self::transmettreParc();
+    }
+}
+
+class recalboxCmd extends cmd
+{
+    /* Le gabarit de la jaquette a besoin de l'équipement pour aller chercher
+       l'image : ce n'est pas un tag connu du coeur, on le remplace nous-mêmes
+       après le rendu. */
+    public function toHtml($_version = 'dashboard', $_options = '')
+    {
+        $html = parent::toHtml($_version, $_options);
+        if ($this->getLogicalId() === 'image') {
+            $eqLogic = $this->getEqLogic();
+            $html = str_replace('#eqId#', is_object($eqLogic) ? (string) $eqLogic->getId() : '', $html);
+        }
+        return $html;
+    }
+
+    public function execute($_options = array())
+    {
+        if ($this->getType() != 'action') {
+            return;
+        }
+        $valeur = null;
+        if ($this->getSubType() == 'slider') {
+            $valeur = $_options['slider'] ?? null;
+        } elseif ($this->getSubType() == 'message') {
+            /* « Lancer un jeu » : le titre porte le système, le message le
+               chemin du jeu. « Commande SSH » n'utilise que le message. */
+            $valeur = array(
+                'title' => (string) ($_options['title'] ?? ''),
+                'message' => (string) ($_options['message'] ?? ''),
+            );
+        }
+        $reponse = recalbox::parler(array(
+            'action' => 'executer',
+            'eqId' => $this->getEqLogic_id(),
+            'ordre' => $this->getLogicalId(),
+            'valeur' => $valeur,
+        ));
+        if (!empty($reponse['resultat'])) {
+            log::add('recalbox', 'info', $this->getHumanName() . ' : ' . $reponse['resultat']);
+        }
+    }
+}

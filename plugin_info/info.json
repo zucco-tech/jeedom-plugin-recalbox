@@ -1,0 +1,14 @@
+{
+  "id": "recalbox",
+  "name": "Recalbox",
+  "description": "Pilotez et surveillez vos consoles Recalbox depuis Jeedom, en local : système et jeu en cours, température, charge, espace disque, volume, arrêt, redémarrage, sortie de jeu, lancement d'un jeu. Les événements du frontend (lancement, fin de partie, veille…) remontent en temps réel par un relais installé sur la Recalbox.",
+  "licence": "GPL-3.0",
+  "author": "zucco-tech",
+  "require": "4.4",
+  "version": "1.0",
+  "category": "multimedia",
+  "hasDependency": true,
+  "hasOwnDeamon": true,
+  "maxDependancyInstallTime": 5,
+  "eventjs": false
+}

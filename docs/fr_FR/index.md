@@ -168,9 +168,8 @@ Les écrans du plugin, dessinés au thème de Jeedom : la page des plugins,
 la détection, les réglages d'une console, ses jeux, ses commandes, et la tuile
 du dashboard.
 
-Elles vivent dans le dépôt, sous `docs/maquettes/index.html`. Jeedom refuse de
-servir le dossier `docs` d'un plugin — une règle de son `.htaccess` — : on les
-ouvre donc depuis le dépôt, ou en double-cliquant le fichier.
+Elles s'ouvrent depuis votre Jeedom, à l'adresse
+`/plugins/recalbox/recalbox-maquettes.html`.
 
 # Foire aux questions
 

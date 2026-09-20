@@ -165,9 +165,8 @@ plugin will make do with its polls.
 The plugin's screens, drawn in Jeedom's own theme: the plugins page, detection,
 a console's settings, its games, its commands, and the dashboard tile.
 
-They live in the repository, at `docs/maquettes/index.html`. Jeedom refuses to
-serve a plugin's `docs` folder — a rule in its `.htaccess` — so they open from
-the repository, or by double-clicking the file.
+They open from your Jeedom, at
+`/plugins/recalbox/recalbox-maquettes.html`.
 
 # Frequently asked questions
 

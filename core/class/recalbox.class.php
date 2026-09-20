@@ -622,6 +622,68 @@ class recalbox extends eqLogic
     }
 
     /**
+     * Le nom qu'une machine diffuse sur le réseau, demandé en NetBIOS.
+     *
+     * Recalbox partage ses jeux en Samba : son nom de station est donc
+     * annoncé sur le réseau local, et se demande sans mot de passe. C'est ce
+     * nom-là — BORNEARCADE, RECALBOX… — qu'un utilisateur reconnaît, bien
+     * plus que le titre de la page de son gestionnaire web.
+     *
+     * Renvoie une chaîne vide si la machine ne répond pas.
+     */
+    private static function nomNetbios($_ip, $_attente = 0.6)
+    {
+        /* Une requête « état de nœud » : le nom demandé est le joker « * »,
+           encodé à la mode NetBIOS — chaque octet coupé en deux moitiés,
+           décalées de la lettre A. */
+        $joker = '*' . str_repeat("\0", 15);
+        $encode = '';
+        for ($i = 0; $i < 16; $i++) {
+            $octet = ord($joker[$i]);
+            $encode .= chr(65 + ($octet >> 4)) . chr(65 + ($octet & 0x0F));
+        }
+        $requete = pack('nnnnnn', 0x4321, 0, 1, 0, 0, 0)
+            . chr(32) . $encode . "\0" . pack('nn', 0x21, 0x01);
+
+        $socket = @stream_socket_client('udp://' . $_ip . ':137', $errno, $errstr, 1,
+            STREAM_CLIENT_CONNECT);
+        if (!$socket) {
+            return '';
+        }
+        @fwrite($socket, $requete);
+        stream_set_blocking($socket, false);
+        $lire = array($socket);
+        $ecrire = null;
+        $erreur = null;
+        $sec = (int) $_attente;
+        $reponse = '';
+        if (@stream_select($lire, $ecrire, $erreur, $sec, (int) (($_attente - $sec) * 1e6)) > 0) {
+            $reponse = (string) @fread($socket, 2048);
+        }
+        fclose($socket);
+        if (strlen($reponse) < 57) {
+            return '';
+        }
+
+        /* En-tête (12) + nom encodé (34) + type, classe, ttl et longueur (10) :
+           le compte des noms est le 57e octet, et les blocs suivent — 15 pour
+           le nom, un pour son suffixe, deux pour les drapeaux. */
+        $nombre = ord($reponse[56]);
+        $position = 57;
+        for ($i = 0; $i < $nombre && $position + 18 <= strlen($reponse); $i++, $position += 18) {
+            $nom = rtrim(substr($reponse, $position, 15));
+            $suffixe = ord($reponse[$position + 15]);
+            $drapeaux = unpack('n', substr($reponse, $position + 16, 2))[1];
+            /* Suffixe 0x00 : le nom de la station. Le bit de poids fort des
+               drapeaux marque les noms de groupe (le groupe de travail). */
+            if ($suffixe === 0x00 && !($drapeaux & 0x8000) && $nom !== '') {
+                return $nom;
+            }
+        }
+        return '';
+    }
+
+    /**
      * Des candidats à la liste finale : on ne garde que ce qui ouvre le SSH,
      * et on dit pour chacun si c'est bien une Recalbox.
      */
@@ -637,6 +699,10 @@ class recalbox extends eqLogic
             fclose($sock);
             $titre = '';
             $certain = stripos($nom, 'recalbox') !== false || self::estRecalbox($ip, $titre);
+            $diffuse = self::nomNetbios($ip);
+            if ($diffuse !== '') {
+                $nom = $diffuse;
+            }
             if (!$certain) {
                 continue;
             }
@@ -677,9 +743,12 @@ class recalbox extends eqLogic
             }
             $nom = '';
             $certitude = isset($ports[80]) ? self::estRecalbox($ip, $nom) : false;
-            $hote = @gethostbyaddr($ip);
-            if ($hote === $ip) {
-                $hote = '';
+            $hote = self::nomNetbios($ip);
+            if ($hote === '') {
+                $hote = @gethostbyaddr($ip);
+                if ($hote === $ip) {
+                    $hote = '';
+                }
             }
             if (!$certitude && stripos($hote, 'recalbox') === false) {
                 continue;   // une machine avec SSH n'est pas une console

@@ -79,6 +79,7 @@ ce qui s'affiche :
 | Mesures système | Température, CPU, mémoire, disque, version, adresse | coché |
 | Contrôle | Éteindre, redémarrer, relancer le frontend, volume | coché |
 | Matériel de la borne | Carte, LEDs, manettes, machine, niveau de patron | coché |
+| LEDs de la borne | Allumer, éteindre, couleur, clignotement | décoché |
 | Kodi | Lancer Kodi | décoché |
 | Écran piloté | Luminosité, allumer et éteindre l'écran | décoché |
 | Commande SSH | Exécute sur la console le texte qu'on lui passe | décoché |
@@ -122,6 +123,10 @@ les fait réapparaître telles quelles.
 | Lancer un jeu | Titre = le système, message = le chemin du jeu |
 | Commande SSH | Une commande shell de votre choix, dans le message |
 | Allumer / Éteindre l'écran, Régler la luminosité | Groupe « écran piloté » |
+| Allumer / Éteindre les LEDs, Régler leur luminosité | Groupe « LEDs de la borne » |
+| Couleur des LEDs | Une couleur unie, en `#FF0000` ou en `255 0 0`, dans le message |
+| Couleurs d'une console | Le nom d'un système dans le message : les boutons reprennent ses couleurs |
+| Faire clignoter les LEDs | Trois clignotements, puis les LEDs reprennent leur état |
 
 # Lancer un jeu depuis un scénario
 
@@ -133,6 +138,21 @@ d'un clic.
 Le plugin appelle le lanceur de Recalbox directement, comme le fait
 EmulationStation. Le frontend n'en est pas averti : il reprendra la main quand
 l'émulateur se fermera. Si un jeu tourne déjà, il est arrêté d'abord.
+
+# Les LEDs de la borne
+
+Une carte **All-in-One** éclaire chaque bouton d'une LED RGB. Le plugin les
+reconnaît — il en compte 36 sur une borne à deux joueurs — et sait les
+piloter : allumage, extinction, luminosité, couleur unie, clignotement, ou
+les couleurs qu'une console donnerait à ses boutons.
+
+Deux choses à savoir. Recalbox reprend la main sur les LEDs à chaque
+changement de jeu ou de système : une couleur posée depuis Jeedom tient
+jusque-là. Et les deux LEDs de service de la carte — l'état et le test — ne
+sont pas touchées ; seuls les boutons des joueurs et les hotkeys le sont.
+
+Un scénario peut donc faire clignoter la borne quand la machine à laver a
+fini, ou la teindre en rouge quand une caméra détecte quelqu'un.
 
 # Le relais d'événements
 

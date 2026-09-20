@@ -52,6 +52,10 @@ PID_RELAIS = '/tmp/jeedom-recalbox.pid'
 
 CHEMIN_HOTES = None       # fichier des empreintes SSH, fixé au démarrage
 CHEMIN_ROMS = '/recalbox/share/roms'
+# Les LEDs des boutons d'une carte All-in-One. La LED d'état et celle de
+# test appartiennent à la carte, pas au joueur : on n'y touche pas.
+LEDS = '/sys/class/leds/aio_p*_* /sys/class/leds/aio_hotkey_*'
+PALETTE_AIO = '/recalbox/scripts/recalbox_allinone_rgb.sh'
 CHEMIN_RELAIS = '/recalbox/share/userscripts/jeedom-recalbox(permanent).sh'
 CONF_RECALBOX = '/recalbox/share/system/recalbox.conf'
 
@@ -86,6 +90,59 @@ def nombre(valeur, defaut=None):
         return float(str(valeur).strip())
     except (TypeError, ValueError):
         return defaut
+
+
+# Les blocs shell des ordres LEDs, tenus à part pour rester lisibles.
+ORDRE_LEDS_ALLUMER = r"""
+        n=0
+        for L in %(leds)s; do
+            [ -w "$L/brightness" ] || continue
+            echo %(v)d > "$L/brightness"
+            n=$((n + 1))
+        done
+        [ "$n" = "0" ] && { echo "aucune LED pilotable sur cette borne"; exit 1; }
+        echo "$n LEDs à %(p)d %%"
+"""
+
+ORDRE_LEDS_COULEUR = r"""
+        n=0
+        for L in %(leds)s; do
+            [ -w "$L/multi_intensity" ] || continue
+            echo "%(r)d %(v)d %(b)d" > "$L/multi_intensity"
+            [ "$(cat "$L/brightness")" = "0" ] && echo 255 > "$L/brightness"
+            n=$((n + 1))
+        done
+        [ "$n" = "0" ] && { echo "aucune LED pilotable sur cette borne"; exit 1; }
+        echo "$n LEDs en %(r)d %(v)d %(b)d"
+"""
+
+ORDRE_LEDS_SYSTEME = r"""
+        [ -x %(script)s ] || { echo "cette borne n'a pas le script des couleurs"; exit 1; }
+        %(script)s %(sys)s >/dev/null 2>&1
+        echo "couleurs de %(sys)s"
+"""
+
+ORDRE_LEDS_CLIGNOTER = r"""
+        etats=""
+        for L in %(leds)s; do
+            [ -w "$L/brightness" ] || continue
+            etats="$etats $L:$(cat "$L/brightness")"
+        done
+        [ -z "$etats" ] && { echo "aucune LED pilotable sur cette borne"; exit 1; }
+        i=0
+        while [ $i -lt %(n)d ]; do
+            for L in %(leds)s; do [ -w "$L/brightness" ] && echo 255 > "$L/brightness"; done
+            sleep 0.2
+            for L in %(leds)s; do [ -w "$L/brightness" ] && echo 0 > "$L/brightness"; done
+            sleep 0.2
+            i=$((i + 1))
+        done
+        # On rend aux LEDs l'état où on les a trouvées.
+        for e in $etats; do
+            echo "${e#*:}" > "${e%%:*}/brightness"
+        done
+        echo "%(n)d clignotements"
+"""
 
 
 # ---------------------------------------------------------------------------
@@ -130,6 +187,7 @@ LEDS=$(ls /sys/class/leds 2>/dev/null | grep -c '^aio_')
 [ -z "$CARTE" ] && ls /proc/device-tree 2>/dev/null | grep -qi jamma && CARTE="JAMMA"
 [ -z "$CARTE" ] && ls /dev/ 2>/dev/null | grep -qi jvs && CARTE="JVS"
 echo "carte=$CARTE"
+echo "leds_luminosite=$(cat /sys/class/leds/aio_p1_b1_1/brightness 2>/dev/null)"
 echo "leds=$LEDS"
 echo "manettes=$(ls /dev/input/js* 2>/dev/null | wc -l)"
 echo "modele=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
@@ -253,6 +311,55 @@ def ordre_ecran(allume):
         fi
         exit 0
     ''' % {'bl': 0 if allume else 4, 'on': 1 if allume else 0}
+
+
+def ordre_leds_allumer(pourcent):
+    """Allume les LEDs des boutons, ou les éteint quand on passe zéro."""
+    valeur = max(0, min(255, int(round(float(pourcent) * 255 / 100))))
+    return ORDRE_LEDS_ALLUMER % {'leds': LEDS, 'v': valeur, 'p': int(pourcent)}
+
+
+def ordre_leds_couleur(couleur):
+    """
+    Une couleur unie sur tous les boutons.
+
+    Les LEDs sont des RGB : leur teinte tient dans multi_intensity, et
+    brightness décide si elles s'allument. Une couleur sans lumière ne se
+    verrait pas, alors on les rallume au passage.
+    """
+    texte = str(couleur or '').strip().lstrip('#')
+    if len(texte) == 3:
+        texte = ''.join(c * 2 for c in texte)
+    rvb = None
+    if len(texte) == 6:
+        try:
+            rvb = [int(texte[i:i + 2], 16) for i in (0, 2, 4)]
+        except ValueError:
+            rvb = None
+    if rvb is None:
+        morceaux = str(couleur or '').replace(',', ' ').split()
+        if len(morceaux) != 3:
+            raise RuntimeError('couleur attendue en #RRGGBB ou « 255 0 0 »')
+        try:
+            rvb = [max(0, min(255, int(m))) for m in morceaux]
+        except ValueError:
+            raise RuntimeError('couleur illisible : %s' % couleur)
+    return ORDRE_LEDS_COULEUR % {'leds': LEDS, 'r': rvb[0], 'v': rvb[1], 'b': rvb[2]}
+
+
+def ordre_leds_systeme(systeme):
+    """Rend aux boutons les couleurs d'une console, par le script de Recalbox."""
+    nom = str(systeme or '').strip().lower()
+    if not nom or not nom.replace('-', '').replace('_', '').isalnum():
+        raise RuntimeError('système attendu, par exemple « snes » ou « neogeo »')
+    return ORDRE_LEDS_SYSTEME % {'script': PALETTE_AIO, 'sys': shlex.quote(nom)}
+
+
+def ordre_leds_clignoter(fois=3):
+    """Un clignotement, pour qu'un scénario se voie depuis l'autre bout de la
+    pièce. Les LEDs retrouvent ensuite l'état où on les a prises."""
+    fois = max(1, min(10, int(fois or 3)))
+    return ORDRE_LEDS_CLIGNOTER % {'leds': LEDS, 'n': fois}
 
 
 def ordre_lancer_jeu(systeme, rom):
@@ -591,6 +698,10 @@ class Console:
         if brut.get('musique') != '':
             valeurs['musique'] = 1 if brut.get('musique') in ('1', 'true', 'True') else 0
 
+        leds_lum = nombre(brut.get('leds_luminosite'))
+        if leds_lum is not None:
+            valeurs['leds_luminosite'] = int(round(leds_lum * 100 / 255))
+
         lum, lum_max = nombre(brut.get('luminosite')), nombre(brut.get('luminosite_max'))
         if lum is not None and lum_max:
             valeurs['luminosite'] = int(round(100.0 * lum / lum_max))
@@ -750,6 +861,18 @@ class Console:
             commande = ordre_volume(nombre(valeur, 50))
         elif action == 'luminosite_regler':
             commande = ordre_luminosite(nombre(valeur, 100))
+        elif action == 'leds_on':
+            commande = ordre_leds_allumer(100)
+        elif action == 'leds_off':
+            commande = ordre_leds_allumer(0)
+        elif action == 'leds_regler':
+            commande = ordre_leds_allumer(nombre(valeur, 100))
+        elif action == 'leds_couleur':
+            commande = ordre_leds_couleur((valeur or {}).get('message', ''))
+        elif action == 'leds_systeme':
+            commande = ordre_leds_systeme((valeur or {}).get('message', ''))
+        elif action == 'leds_clignoter':
+            commande = ordre_leds_clignoter(3)
         elif action in ('ecran_on', 'ecran_off'):
             commande = ordre_ecran(action == 'ecran_on')
         elif action == 'lancer_jeu':

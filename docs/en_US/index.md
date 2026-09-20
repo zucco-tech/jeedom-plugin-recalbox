@@ -77,6 +77,7 @@ A device can create about thirty commands. Groups decide what is shown:
 | System measurements | Temperature, CPU, memory, disk, version, address | ticked |
 | Control | Shut down, reboot, restart the frontend, volume | ticked |
 | Cabinet hardware | Board, LEDs, gamepads, machine, patron flavour | ticked |
+| Cabinet LEDs | Turn on, turn off, colour, blink | unticked |
 | Kodi | Launch Kodi | unticked |
 | Driven screen | Brightness, turn the screen on and off | unticked |
 | SSH command | Runs on the console whatever it is given | unticked |
@@ -120,6 +121,10 @@ view unchanged.
 | Launch a game | Title = the system, message = the game path |
 | SSH command | A shell command of your choice, in the message |
 | Turn the screen on / off, Set the brightness | « Driven screen » group |
+| Turn the LEDs on / off, Set their brightness | « Cabinet LEDs » group |
+| LED colour | A plain colour, as `#FF0000` or `255 0 0`, in the message |
+| A console's colours | A system name in the message: the buttons take its colours |
+| Blink the LEDs | Three blinks, then the LEDs go back to how they were |
 
 # Launching a game from a scenario
 
@@ -130,6 +135,21 @@ console's **Games** tab lists what it holds and copies a path in one click.
 The plugin calls Recalbox's own launcher, the one EmulationStation uses. The
 frontend is not told about it: it takes over again when the emulator closes.
 If a game is already running, it is stopped first.
+
+# The cabinet LEDs
+
+An **All-in-One** board lights every button with an RGB LED. The plugin
+recognises them — 36 on a two-player cabinet — and can drive them: on, off,
+brightness, a plain colour, a blink, or the colours a given console would give
+its buttons.
+
+Two things to know. Recalbox takes the LEDs back at every game or system
+change: a colour set from Jeedom holds until then. And the board's two service
+LEDs — status and test — are left alone; only the players' buttons and the
+hotkeys are driven.
+
+A scenario can therefore blink the cabinet when the washing machine is done,
+or turn it red when a camera sees someone.
 
 # The event relay
 

@@ -10,4 +10,6 @@ Première version.
 - Actions : éteindre, redémarrer, quitter le jeu, relancer le frontend, Kodi, volume, écran, lancer un jeu, commande SSH.
 - Commandes réparties en groupes, cochables par console.
 - Tuile de dashboard : jeu en cours, jaquette, volume, mesures et boutons.
+- Matériel de la borne : carte, LEDs, manettes, machine, niveau de patron.
+- Pilotage des LEDs d'une carte All-in-One : allumage, luminosité, couleur, clignotement, couleurs d'une console.
 - Suivi d'adresse : une console qui change d'adresse est retrouvée par son nom.

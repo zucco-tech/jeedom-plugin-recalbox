@@ -38,6 +38,7 @@ class recalbox extends eqLogic
         'mesures'  => array('Mesures système', 1),
         'controle' => array('Contrôle', 1),
         'materiel' => array('Matériel de la borne', 1),
+        'leds'     => array('LEDs de la borne', 0),
         'kodi'     => array('Kodi', 0),
         'ecran'    => array('Écran piloté', 0),
         'ssh'      => array('Commande SSH', 0),
@@ -77,6 +78,7 @@ class recalbox extends eqLogic
         'manettes'          => array('Manettes branchées', 'numeric', '', 0, 'materiel'),
         'modele'            => array('Machine', 'string', '', 0, 'materiel'),
         'patron'            => array('Patron', 'string', '', 0, 'materiel'),
+        'leds_luminosite'   => array('Luminosité des LEDs', 'numeric', '%', 0, 'leds'),
     );
 
     /* Les commandes action.
@@ -93,6 +95,12 @@ class recalbox extends eqLogic
         'ecran_on'            => array('Allumer l\'écran', 'other', '', 0, 'ecran'),
         'ecran_off'           => array('Éteindre l\'écran', 'other', '', 0, 'ecran'),
         'luminosite_regler'   => array('Régler la luminosité', 'slider', 'luminosite', 0, 'ecran'),
+        'leds_on'             => array('Allumer les LEDs', 'other', 'leds_luminosite', 0, 'leds'),
+        'leds_off'            => array('Éteindre les LEDs', 'other', 'leds_luminosite', 0, 'leds'),
+        'leds_regler'         => array('Régler la luminosité des LEDs', 'slider', 'leds_luminosite', 0, 'leds'),
+        'leds_couleur'        => array('Couleur des LEDs', 'message', '', 0, 'leds'),
+        'leds_systeme'        => array('Couleurs d\'une console', 'message', '', 0, 'leds'),
+        'leds_clignoter'      => array('Faire clignoter les LEDs', 'other', '', 0, 'leds'),
         'commande'            => array('Commande SSH', 'message', '', 1, 'ssh'),
     );
 

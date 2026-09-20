@@ -10,4 +10,6 @@ First release.
 - Actions: shutdown, reboot, quit the game, restart the frontend, Kodi, volume, screen, launch a game, SSH command.
 - Commands split into groups, ticked per console.
 - Dashboard tile: current game, box art, volume, measurements and buttons.
+- Cabinet hardware: board, LEDs, gamepads, machine, patron flavour.
+- Driving an All-in-One board's LEDs: on, brightness, colour, blink, a console's colours.
 - Address follow-up: a console that changes address is found again by its name.

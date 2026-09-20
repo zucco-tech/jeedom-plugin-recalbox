@@ -62,8 +62,16 @@ foreach ($corps['events'] ?? array() as $evenement) {
     if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'recalbox') {
         continue;
     }
+    $change = false;
     foreach ((array) ($evenement['values'] ?? array()) as $logical => $valeur) {
-        $eqLogic->checkAndUpdateCmd($logical, $valeur);
+        $change = $eqLogic->checkAndUpdateCmd($logical, $valeur) || $change;
+    }
+    /* Mettre à jour les commandes rafraîchit leurs widgets, pas la tuile de
+       l'équipement : c'est elle qui rassemble tout, et c'est à nous de
+       demander son redessin. */
+    if ($change) {
+        $eqLogic->emptyCacheWidget();
+        $eqLogic->refreshWidget();
     }
 }
 echo 'ok';

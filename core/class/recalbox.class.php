@@ -72,6 +72,7 @@ class recalbox extends eqLogic
         'jeu_video'         => array('Clip du jeu', 'string', '', 0, 'jeu'),
         'capture'           => array('Dernière capture d\'écran', 'string', '', 0, 'jeu'),
         'dernier_evenement' => array('Dernier événement', 'string', '', 0, 'jeu'),
+        'duree_partie'      => array('Durée de la partie', 'numeric', 'min', 1, 'jeu'),
         'frontend'          => array('Frontend actif', 'binary', '', 0, 'jeu'),
         'temperature'       => array('Température', 'numeric', '°C', 1, 'mesures'),
         'cpu'               => array('Charge CPU', 'numeric', '%', 1, 'mesures'),
@@ -1224,7 +1225,7 @@ class recalbox extends eqLogic
            une fois l'équipement déjà écrit en base. L'utilisateur reste libre
            de la redimensionner ensuite. */
         if ($this->getDisplay('height', '') === '') {
-            $hauteur = 222;
+            $hauteur = 236;
             foreach (array('materiel' => 19, 'leds' => 78, 'defis' => 19) as $groupe => $place) {
                 if ($this->groupeActif($groupe)) {
                     $hauteur += $place;

@@ -113,6 +113,7 @@ view unchanged.
 | Game clip | The path of the preview video on the console; the plugin does not fetch it |
 | Latest screenshot | The path of the latest screenshot, in `/recalbox/share/screenshots` |
 | Last event | The frontend's last event (`rungame`, `endgame`, `sleep`…) |
+| Game length | Measured between start and end, logged: Jeedom turns it into statistics |
 | Frontend running | EmulationStation is up |
 | Temperature, CPU load, Memory used | The state of the machine |
 | Free space, Disk used | On the `/recalbox/share` share |

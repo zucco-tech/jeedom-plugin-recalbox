@@ -962,6 +962,8 @@ class Console:
         self.bus = None
         self.evenement_bus = None
         self.bus_bavard = False
+        # Le début de la partie en cours, pour en donner la durée à la fin.
+        self.debut_partie = None
         self.relais_en_place = None
         self.mesures_bus = 0.0
         self.en_jeu = False
@@ -1363,6 +1365,29 @@ class Console:
             a_envoyer[logical] = valeur
         self.jeedom.signaler(self.eq_id, a_envoyer)
 
+    # -- le chronomètre ----------------------------------------------------
+
+    def _chronometre(self, nom):
+        """Ce que l'événement apprend sur la durée de la partie.
+
+        La borne ne tient plus de statistiques de jeu — Recalbox 11 a
+        cessé d'écrire `playcount` dans ses gamelists. Mais elle annonce le
+        début et la fin de chaque partie : il suffit de regarder l'heure.
+        Jeedom historise le reste.
+        """
+        if nom in ('rungame', 'rundemo'):
+            self.debut_partie = time.time()
+            return {}
+        if nom in ('endgame', 'enddemo', 'shutdown', 'reboot', 'quit'):
+            debut, self.debut_partie = self.debut_partie, None
+            if debut is None:
+                return {}
+            minutes = round((time.time() - debut) / 60.0, 1)
+            # Une partie d'une poignée de secondes, c'est un jeu lancé puis
+            # quitté aussitôt : la compter fausserait les moyennes.
+            return {'duree_partie': minutes} if minutes >= 0.5 else {}
+        return {}
+
     # -- le bus de la console ----------------------------------------------
 
     def _ecouter_bus(self):
@@ -1422,6 +1447,7 @@ class Console:
         for cle in CHAMPS_DU_JEU:
             valeurs[cle] = traduit.get(cle, '')
         valeurs.update(ETATS_ANNONCES.get(nom, {}))
+        valeurs.update(self._chronometre(nom))
         self._changer(valeurs)
         self.reveil.set()
 
@@ -1572,6 +1598,7 @@ class Console:
             for cle in CHAMPS_DU_JEU:
                 valeurs[cle] = traduit.get(cle, '')
         valeurs.update(ETATS_ANNONCES.get(nom, {}))
+        valeurs.update(self._chronometre(nom))
         self._changer(valeurs)
         # Températures et charge suivent le jeu qui démarre : on ne les laisse
         # pas vieillir jusqu'au relevé suivant.

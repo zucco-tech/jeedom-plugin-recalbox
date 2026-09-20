@@ -10,6 +10,8 @@
 - The game in detail: developer, publisher, genre, region, number of players,
   favourite — and the box art rather than the screenshot.
 - The Raspberry Pi's power supply, flagged on the tile when it weakens.
+- Each game's length, measured between start and end, and logged.
+- The game's preview clip and the latest screenshot.
 - Gamepad names, network type, update branch, the Recalbox challenge of the
   month, the number of systems and games.
 

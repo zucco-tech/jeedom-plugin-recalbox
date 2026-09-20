@@ -118,6 +118,7 @@ les fait réapparaître telles quelles.
 | Clip du jeu | Le chemin de la vidéo d'aperçu sur la console ; le plugin ne la rapatrie pas |
 | Dernière capture d'écran | Le chemin de la dernière capture, dans `/recalbox/share/screenshots` |
 | Dernier événement | Le dernier événement du frontend (`rungame`, `endgame`, `sleep`…) |
+| Durée de la partie | Mesurée entre le début et la fin, historisée : Jeedom en fait des statistiques |
 | Frontend actif | EmulationStation tourne |
 | Température, Charge CPU, Mémoire utilisée | L'état de la machine |
 | Espace libre, Disque utilisé | Sur le partage `/recalbox/share` |

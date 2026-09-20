@@ -84,6 +84,29 @@ verifie(valeurs.get('jeu_joueurs') == 1 and valeurs.get('jeu_favori') == 0,
 verifie(all(cle in valeurs for cle in R.CHAMPS_DU_JEU),
         'tous les champs qu’un événement renseigne sont là')
 
+print('-- le chronomètre des parties --')
+import time as _temps
+
+chrono = R.Console.__new__(R.Console)
+chrono.debut_partie = None
+verifie(chrono._chronometre('rungame') == {} and chrono.debut_partie is not None,
+        'une partie qui commence lance le chronomètre')
+chrono.debut_partie = _temps.time() - 754          # douze minutes et demie
+sortie = chrono._chronometre('endgame')
+verifie(abs(sortie.get('duree_partie', 0) - 12.6) < 0.2,
+        'une partie qui finit donne sa durée en minutes')
+verifie(chrono.debut_partie is None, 'et le chronomètre repart de zéro')
+chrono.debut_partie = _temps.time() - 4
+verifie(chrono._chronometre('endgame') == {},
+        'un jeu lancé puis quitté aussitôt n’est pas une partie')
+verifie(chrono._chronometre('endgame') == {},
+        'une fin sans début ne mesure rien')
+chrono.debut_partie = _temps.time() - 600
+verifie('duree_partie' in chrono._chronometre('shutdown'),
+        'une console éteinte en pleine partie compte quand même')
+verifie(chrono._chronometre('startgameclip') == {},
+        'un clip qui démarre ne touche pas au chronomètre')
+
 print()
 print('Échecs : %d' % rates)
 sys.exit(1 if rates else 0)

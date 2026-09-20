@@ -188,6 +188,7 @@ LEDS=$(ls /sys/class/leds 2>/dev/null | grep -c '^aio_')
 [ -z "$CARTE" ] && ls /dev/ 2>/dev/null | grep -qi jvs && CARTE="JVS"
 echo "carte=$CARTE"
 echo "leds_luminosite=$(cat /sys/class/leds/aio_p1_b1_1/brightness 2>/dev/null)"
+echo "leds_index=$(cat /sys/class/leds/aio_p1_b1_1/multi_index 2>/dev/null)"
 # Toutes les LEDs d'un coup : un seul grep plutôt que trois lectures
 # par bouton, et les retours à la ligne aplatis pour tenir sur une ligne.
 echo "leds_etat=$(grep -H '' /sys/class/leds/aio_*/brightness /sys/class/leds/aio_*/multi_intensity 2>/dev/null | tr '\n' ';')"
@@ -207,14 +208,38 @@ echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 '''.replace('@CONF@', CONF_RECALBOX)
 
 
-# La carte ne range pas ses LEDs dans l'ordre des boutons. Le script de
-# Recalbox écrit la palette dans l'ordre « 3 4 5 1 2 6 » : la LED b1 porte donc
-# la couleur du bouton 3, la b4 celle du bouton 1, et ainsi de suite. On lit
-# dans le sens inverse, pour montrer les touches comme le joueur les compte.
-ORDRE_BOUTONS = ('b4', 'b5', 'b1', 'b2', 'b3', 'b6', 'select', 'start')
+# Le bouton n du joueur est la LED b<n>, tout simplement : c'est ce que dit le
+# câblage d'une carte All-in-One, mesuré code par code — le bouton qui envoie
+# 304 (le premier) allume aio_p1_b1, celui qui envoie 305 allume b2, etc.
+#
+# Le script de palette de Recalbox, lui, écrit ses couleurs dans l'ordre
+# « 3 4 5 1 2 6 » : c'est sa façon de ranger la palette, pas le câblage de la
+# carte. Suivre cet ordre à la lecture décalerait les touches.
+ORDRE_BOUTONS = ('b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'select', 'start')
 
 
-def couleurs_leds(brut):
+COMPOSANTES = ('red', 'green', 'blue')
+
+
+def ordre_composantes(annonce):
+    """Dans quel ordre lire multi_intensity.
+
+    Le pilote All-in-One d'origine annonce « red green blue » alors que ses
+    WS2812B sont câblées vert, rouge, bleu : l'annonce est connue pour
+    mentir, et le panneau de la borne applique déjà cette correction
+    (userscripts/panneau-allinone/couleurs.py). On fait de même — sans quoi
+    un bouton rouge s'afficherait vert.
+
+    Un pilote corrigé annonce « green red blue » : on le croit, et le
+    résultat est le même.
+    """
+    noms = (annonce or '').split()
+    if sorted(noms) != sorted(COMPOSANTES) or tuple(noms) == COMPOSANTES:
+        return (1, 0, 2)
+    return tuple(COMPOSANTES.index(nom) for nom in noms)
+
+
+def couleurs_leds(brut, annonce=None):
     """
     La couleur de chaque touche, telle qu'elle éclaire vraiment.
 
@@ -234,18 +259,28 @@ def couleurs_leds(brut):
             continue
         lignes.setdefault(morceaux[0], {})[morceaux[1]] = valeur.strip()
 
+    ordre = ordre_composantes(annonce)
+
     def couleur(nom):
+        """La teinte de la touche, ou « off » si elle est éteinte.
+
+        On ne multiplie pas la teinte par la luminosité : une LED à moitié
+        allumée deviendrait une pastille presque noire, illisible. La
+        teinte se montre telle quelle, et l'extinction se dit à part."""
         led = lignes.get(nom)
         if not led:
             return None
         try:
-            lumiere = int(led.get('brightness', '0')) / 255.0
+            allumee = int(led.get('brightness', '0')) > 0
             rvb = [int(c) for c in led.get('multi_intensity', '').split()]
         except ValueError:
             return None
         if len(rvb) != 3:
             return None
-        return '#%02x%02x%02x' % tuple(max(0, min(255, int(c * lumiere))) for c in rvb)
+        if not allumee:
+            return 'off'
+        rouge, vert, bleu = (rvb[ordre[0]], rvb[ordre[1]], rvb[ordre[2]])
+        return '#%02x%02x%02x' % tuple(max(0, min(255, c)) for c in (rouge, vert, bleu))
 
     touches = {}
     for joueur in ('1', '2'):
@@ -792,7 +827,7 @@ class Console:
         if brut.get('ra_hardcore') is not None:
             valeurs['ra_hardcore'] = 1 if brut['ra_hardcore'] in ('1', 'true', 'True') else 0
 
-        touches = couleurs_leds(brut.get('leds_etat'))
+        touches = couleurs_leds(brut.get('leds_etat'), brut.get('leds_index'))
         if touches:
             valeurs['leds_couleurs'] = json.dumps(touches, separators=(',', ':'))
 

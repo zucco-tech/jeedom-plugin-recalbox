@@ -245,13 +245,13 @@
             $.each(couleurs[joueur], function (j, couleur) {
               $('<span class="touche">').text(noms[j] || '')
                 .attr('title', (noms[j] || '') + ' · ' + couleur)
-                .toggleClass('eteinte', couleur === '#000000')
-                .css('background', couleur).appendTo(ligne);
+                .toggleClass('eteinte', couleur === 'off')
+                .css('background', couleur === 'off' ? '' : couleur).appendTo(ligne);
             });
             if (i === 0 && couleurs.hk) {
               $('<span class="touche">').text('HK').attr('title', 'hotkey · ' + couleurs.hk)
-                .toggleClass('eteinte', couleurs.hk === '#000000')
-                .css('background', couleurs.hk).appendTo(ligne);
+                .toggleClass('eteinte', couleurs.hk === 'off')
+                .css('background', couleurs.hk === 'off' ? '' : couleurs.hk).appendTo(ligne);
             }
             ligne.appendTo(rangees);
           });

@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 *.swp
 .DS_Store
+tests/known_hosts
+tests/*.pid

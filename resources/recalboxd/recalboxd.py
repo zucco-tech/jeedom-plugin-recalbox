@@ -207,6 +207,13 @@ echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 '''.replace('@CONF@', CONF_RECALBOX)
 
 
+# La carte ne range pas ses LEDs dans l'ordre des boutons. Le script de
+# Recalbox écrit la palette dans l'ordre « 3 4 5 1 2 6 » : la LED b1 porte donc
+# la couleur du bouton 3, la b4 celle du bouton 1, et ainsi de suite. On lit
+# dans le sens inverse, pour montrer les touches comme le joueur les compte.
+ORDRE_BOUTONS = ('b4', 'b5', 'b1', 'b2', 'b3', 'b6', 'select', 'start')
+
+
 def couleurs_leds(brut):
     """
     La couleur de chaque touche, telle qu'elle éclaire vraiment.
@@ -243,7 +250,7 @@ def couleurs_leds(brut):
     touches = {}
     for joueur in ('1', '2'):
         rangee = []
-        for bouton in ('b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'select', 'start'):
+        for bouton in ORDRE_BOUTONS:
             trouvee = couleur('aio_p%s_%s_1' % (joueur, bouton))
             if trouvee is not None:
                 rangee.append(trouvee)

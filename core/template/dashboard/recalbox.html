@@ -32,6 +32,10 @@
     </div>
     <div class="rb-doux rb-repos" data-rb="bloc_message"></div>
 
+    <div class="rb-ligne-info" data-rb="bloc_musique">
+      <i class="fas fa-music rb-doux"></i>
+      <span class="rb-doux" data-rb="musique_titre"></span>
+    </div>
     <div class="rb-ligne-info" data-rb="bloc_defis">
       <span class="rb-doux">{{Défis}}</span>
       <b data-rb="ra_points"></b>
@@ -216,6 +220,11 @@
            s'il en reste beaucoup. */
         var occupe = parseFloat(v.disque_utilise);
         el('jauge_disque').css('width', (isNaN(occupe) ? 0 : Math.max(0, Math.min(100, occupe))) + '%');
+
+        /* La musique du menu, quand le frontend en joue une. */
+        var musique = (v.musique_titre || '') !== '';
+        montrer('bloc_musique', enLigne && musique);
+        if (musique) { el('musique_titre').text(v.musique_titre); }
 
         /* Les défis, le matériel et les LEDs ne s'affichent que si leur
            groupe est coché : sans commande, pas de valeur, pas de ligne. */

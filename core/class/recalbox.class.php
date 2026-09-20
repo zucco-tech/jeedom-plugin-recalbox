@@ -78,6 +78,7 @@ class recalbox extends eqLogic
         'musique'           => array('Musique du menu', 'binary', '', 0, 'controle'),
         'luminosite'        => array('Luminosité', 'numeric', '%', 0, 'ecran'),
         'musique_volume'    => array('Volume de la musique', 'numeric', '%', 0, 'controle'),
+        'musique_titre'     => array('Musique en cours', 'string', '', 0, 'controle'),
         'carte'             => array('Carte', 'string', '', 0, 'materiel'),
         'leds'              => array('LEDs pilotables', 'numeric', '', 0, 'materiel'),
         'manettes'          => array('Manettes branchées', 'numeric', '', 0, 'materiel'),
@@ -1423,7 +1424,8 @@ class recalbox extends eqLogic
     /* Ce que la tuile affiche et suit en direct. */
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
         'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre',
-        'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise', 'leds_couleurs');
+        'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise', 'leds_couleurs',
+        'musique_titre');
 
     /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */
     const TUILE_ACTIONS = array('quitter_jeu', 'redemarrer_frontend', 'lancer_kodi', 'arreter',

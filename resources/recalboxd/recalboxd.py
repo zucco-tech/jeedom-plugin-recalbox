@@ -28,6 +28,7 @@ import json
 import logging
 import os
 import queue
+import re
 import shlex
 import signal
 import socket
@@ -220,6 +221,19 @@ LEDS=$(ls /sys/class/leds 2>/dev/null | grep -c '^aio_')
 echo "carte=$CARTE"
 echo "leds_luminosite=$(cat /sys/class/leds/aio_p1_b1_1/brightness 2>/dev/null)"
 echo "leds_index=$(cat /sys/class/leds/aio_p1_b1_1/multi_index 2>/dev/null)"
+# La musique en cours. EmulationStation la joue lui-même, sans l'annoncer :
+# mais il tient son fichier ouvert, et ce fichier porte ses étiquettes.
+MUS=""
+for p in /proc/[0-9]*; do
+    grep -qa emulationstation "$p/cmdline" 2>/dev/null || continue
+    M=$(ls -l "$p/fd" 2>/dev/null | grep -oE "/[^ ]*\.(mp3|ogg|flac|wav)|/[^ ]*\.music/\.cache/[a-f0-9]+" | head -1)
+    [ -n "$M" ] && MUS="$M" && break
+done
+echo "musique_fichier=$MUS"
+[ -n "$MUS" ] && echo "musique_tag=$(tail -c 128 "$MUS" 2>/dev/null | b64 | tr -d '\n')"
+# Les étiquettes de tête, elles, sont là dès les premiers octets : un morceau
+# encore en cours de téléchargement n'a pas encore sa fin.
+[ -n "$MUS" ] && echo "musique_tete=$(head -c 1400 "$MUS" 2>/dev/null | b64 | tr -d '\n')"
 # Toutes les LEDs d'un coup : un seul grep plutôt que trois lectures
 # par bouton, et les retours à la ligne aplatis pour tenir sur une ligne.
 echo "leds_etat=$(grep -H '' /sys/class/leds/aio_*/brightness /sys/class/leds/aio_*/multi_intensity 2>/dev/null | tr '\n' ';')"
@@ -268,6 +282,92 @@ def ordre_composantes(annonce):
     if sorted(noms) != sorted(COMPOSANTES) or tuple(noms) == COMPOSANTES:
         return (1, 0, 2)
     return tuple(COMPOSANTES.index(nom) for nom in noms)
+
+
+def _texte_id3v2(bloc, cadre):
+    """Le contenu d'un cadre ID3v2 (TIT2, TPE1…), ou une chaîne vide.
+
+    On avance de cadre en cadre depuis l'en-tête : quatre lettres, la
+    taille, deux drapeaux, puis le texte, précédé de son encodage.
+    """
+    if len(bloc) < 20 or bloc[:3] != b'ID3':
+        return ''
+    version = bloc[3]
+    position = 10
+    while position + 10 <= len(bloc):
+        nom = bloc[position:position + 4]
+        if not nom.isalnum():
+            return ''
+        octets = bloc[position + 4:position + 8]
+        if version >= 4:
+            # Tailles « synchsafe » : sept bits utiles par octet.
+            taille = 0
+            for octet in octets:
+                taille = (taille << 7) | (octet & 0x7F)
+        else:
+            taille = int.from_bytes(octets, 'big')
+        debut = position + 10
+        if taille <= 0 or debut + taille > len(bloc):
+            return ''
+        if nom == cadre:
+            donnees = bloc[debut:debut + taille]
+            encodage = donnees[0] if donnees else 0
+            texte = donnees[1:]
+            if encodage == 1:
+                valeur = texte.decode('utf-16', 'replace')
+            elif encodage == 2:
+                valeur = texte.decode('utf-16-be', 'replace')
+            elif encodage == 3:
+                valeur = texte.decode('utf-8', 'replace')
+            else:
+                valeur = texte.decode('latin-1', 'replace')
+            return valeur.split('\x00')[0].strip()
+        position = debut + taille
+    return ''
+
+
+def musique_en_cours(tag_b64, chemin='', tete_b64=''):
+    """
+    Le titre joué, lu dans les étiquettes du fichier.
+
+    Un MP3 porte souvent un bloc ID3v1 dans ses cent vingt-huit derniers
+    octets : « TAG », puis le titre, l'artiste et l'album sur trente
+    caractères chacun. Faute d'étiquette, le nom du fichier fait l'affaire —
+    sauf pour la playlist distante, dont les fichiers sont nommés par un
+    hachage qui ne dirait rien à personne.
+    """
+    # Les étiquettes de tête d'abord : un morceau en cours de téléchargement
+    # n'a pas encore sa fin, et donc pas d'ID3v1.
+    if tete_b64:
+        try:
+            tete = base64.b64decode(tete_b64)
+        except Exception:
+            tete = b''
+        titre = _texte_id3v2(tete, b'TIT2')
+        if titre:
+            artiste = _texte_id3v2(tete, b'TPE1')
+            return titre + (' — ' + artiste if artiste else '')
+
+    if tag_b64:
+        try:
+            brut = base64.b64decode(tag_b64)
+        except Exception:
+            brut = b''
+        if len(brut) >= 128 and brut[-128:-125] == b'TAG':
+            bloc = brut[-128:]
+
+            def champ(debut, longueur):
+                valeur = bloc[debut:debut + longueur]
+                valeur = valeur.split(b'\x00')[0]
+                return valeur.decode('utf-8', 'replace').strip()
+
+            titre, artiste = champ(3, 30), champ(33, 30)
+            if titre:
+                return titre + (' — ' + artiste if artiste else '')
+    nom = os.path.basename(chemin or '')
+    if nom and not re.fullmatch(r'[0-9a-f]{16,}', nom):
+        return os.path.splitext(nom)[0]
+    return ''
 
 
 def couleurs_leds(brut, annonce=None):
@@ -869,6 +969,11 @@ class Console:
             valeurs['ra_actif'] = 1 if brut['ra_actif'] in ('1', 'true', 'True') else 0
         if brut.get('ra_hardcore') is not None:
             valeurs['ra_hardcore'] = 1 if brut['ra_hardcore'] in ('1', 'true', 'True') else 0
+
+        if brut.get('musique_fichier') is not None:
+            valeurs['musique_titre'] = musique_en_cours(brut.get('musique_tag'),
+                                                        brut.get('musique_fichier'),
+                                                        brut.get('musique_tete'))
 
         touches = couleurs_leds(brut.get('leds_etat'), brut.get('leds_index'))
         if touches:

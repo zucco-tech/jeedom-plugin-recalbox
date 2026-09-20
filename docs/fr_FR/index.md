@@ -147,8 +147,9 @@ reconnaît — il en compte 36 sur une borne à deux joueurs — et sait les
 piloter : allumage, extinction, luminosité, couleur unie, clignotement, ou
 les couleurs qu'une console donnerait à ses boutons.
 
-La tuile du dashboard montre l'état réel de chaque touche : une pastille par
-bouton, de la couleur dont elle éclaire, joueur par joueur. Recalbox les teint
+La tuile du dashboard montre l'état réel de chaque touche, disposée comme sur
+le panneau : le stick, les six boutons en deux rangées décalées, et les touches
+de service au-dessus, pour chaque joueur. Recalbox les teint
 aux couleurs de la console émulée — on voit donc la borne changer de robe en
 passant d'un système à l'autre.
 

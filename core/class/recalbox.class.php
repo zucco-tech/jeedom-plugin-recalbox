@@ -1098,7 +1098,7 @@ class recalbox extends eqLogic
            de la redimensionner ensuite. */
         if ($this->getDisplay('height', '') === '') {
             $hauteur = 222;
-            foreach (array('materiel' => 19, 'leds' => 50, 'defis' => 19) as $groupe => $place) {
+            foreach (array('materiel' => 19, 'leds' => 78, 'defis' => 19) as $groupe => $place) {
                 if ($this->groupeActif($groupe)) {
                     $hauteur += $place;
                 }

@@ -96,12 +96,20 @@
     .recalbox-tuile .rb-ligne-info b { font-size: 12px; }
     .recalbox-tuile .rb-ligne-info > span:last-child { overflow: hidden; text-overflow: ellipsis; }
     .recalbox-tuile .rb-cache { display: none; }
-    .recalbox-tuile .rb-touches { margin-top: 8px; }
-    .recalbox-tuile .rb-touches .joueur { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
-    .recalbox-tuile .rb-touches .etiquette { font-size: 9.5px; opacity: .55; width: 16px; }
-    .recalbox-tuile .rb-touches .touche { width: 15px; height: 15px; border-radius: 3px;
+    .recalbox-tuile .rb-touches { display: flex; gap: 14px; margin-top: 9px; }
+    .recalbox-tuile .rb-touches .panneau { display: flex; align-items: flex-start; gap: 5px; }
+    .recalbox-tuile .rb-touches .etiquette { font-size: 9.5px; opacity: .55; padding-top: 12px; }
+    .recalbox-tuile .rb-touches .stick { width: 15px; height: 15px; border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, .22); margin-top: 9px; }
+    .recalbox-tuile .rb-touches .rangee { display: flex; gap: 3px; }
+    .recalbox-tuile .rb-touches .rangee.basse { margin: 3px 0 0 9px; }
+    .recalbox-tuile .rb-touches .service { display: flex; gap: 3px; margin-bottom: 3px;
+      justify-content: flex-end; }
+    .recalbox-tuile .rb-touches .touche { width: 15px; height: 15px; border-radius: 50%;
       border: 1px solid rgba(255, 255, 255, .16); font-size: 8.5px; line-height: 13px;
       text-align: center; color: rgba(0, 0, 0, .55); font-weight: 600; }
+    .recalbox-tuile .rb-touches .touche.service-touche { width: 17px; height: 9px;
+      border-radius: 5px; line-height: 7px; font-size: 6.5px; }
     .recalbox-tuile .rb-touches .touche.eteinte { background: transparent !important;
       border-style: dashed; color: rgba(255, 255, 255, .3); }
     .recalbox-tuile .rb-corps { position: relative; }
@@ -229,8 +237,9 @@
         el('carte').text(materiel[0] || '');
         el('manettes').text(materiel.length > 1 ? '· ' + materiel[1] : '');
 
-        /* Les touches de la borne, de la couleur dont elles éclairent :
-           Recalbox les teint aux couleurs de la console émulée. */
+        /* Les touches, disposées comme sur le panneau : le stick, puis les
+           six boutons en deux rangées décalées, et les touches de service
+           au-dessus. Recalbox les teint aux couleurs de la console émulée. */
         var rangees = el('bloc_touches');
         var couleurs = {};
         try { couleurs = JSON.parse(v.leds_couleurs || '{}'); } catch (e) { couleurs = {}; }
@@ -238,22 +247,32 @@
         rangees.toggleClass('rb-cache', !enLigne || joueurs.length === 0);
         if (enLigne && joueurs.length) {
           rangees.empty();
+          var touche = function (couleur, texte, service) {
+            return $('<span class="touche">')
+              .addClass(service ? 'service-touche' : '')
+              .toggleClass('eteinte', couleur === 'off' || couleur === undefined)
+              .css('background', (couleur && couleur !== 'off') ? couleur : '')
+              .attr('title', texte + ' · ' + (couleur || 'off'))
+              .text(texte);
+          };
           $.each(joueurs, function (i, joueur) {
-            var ligne = $('<div class="joueur">')
-              .append($('<span class="etiquette">').text('J' + (i + 1)));
-            var noms = ['1', '2', '3', '4', '5', '6', 'SE', 'ST'];
-            $.each(couleurs[joueur], function (j, couleur) {
-              $('<span class="touche">').text(noms[j] || '')
-                .attr('title', (noms[j] || '') + ' · ' + couleur)
-                .toggleClass('eteinte', couleur === 'off')
-                .css('background', couleur === 'off' ? '' : couleur).appendTo(ligne);
+            var liste = couleurs[joueur];
+            var service = $('<div class="service">');
+            if (liste[6] !== undefined) { service.append(touche(liste[6], 'SE', true)); }
+            if (liste[7] !== undefined) { service.append(touche(liste[7], 'ST', true)); }
+            if (i === 0 && couleurs.hk) { service.append(touche(couleurs.hk, 'HK', true)); }
+
+            var haute = $('<div class="rangee">');
+            var basse = $('<div class="rangee basse">');
+            $.each(liste.slice(0, 6), function (n, couleur) {
+              (n < 3 ? haute : basse).append(touche(couleur, String(n + 1)));
             });
-            if (i === 0 && couleurs.hk) {
-              $('<span class="touche">').text('HK').attr('title', 'hotkey · ' + couleurs.hk)
-                .toggleClass('eteinte', couleurs.hk === 'off')
-                .css('background', couleurs.hk === 'off' ? '' : couleurs.hk).appendTo(ligne);
-            }
-            ligne.appendTo(rangees);
+
+            $('<div class="panneau">')
+              .append($('<span class="etiquette">').text('J' + (i + 1)))
+              .append($('<span class="stick">'))
+              .append($('<div>').append(service).append(haute).append(basse))
+              .appendTo(rangees);
           });
         }
 

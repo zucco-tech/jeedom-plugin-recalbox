@@ -144,8 +144,9 @@ recognises them — 36 on a two-player cabinet — and can drive them: on, off,
 brightness, a plain colour, a blink, or the colours a given console would give
 its buttons.
 
-The dashboard tile shows every key's real state: one dot per button, in the
-colour it lights up, player by player. Recalbox paints them with the emulated
+The dashboard tile shows every key's real state, laid out like the panel: the
+stick, the six buttons in two offset rows, and the service keys above, for each
+player. Recalbox paints them with the emulated
 console's colours — so the cabinet visibly changes outfit from one system to
 the next.
 

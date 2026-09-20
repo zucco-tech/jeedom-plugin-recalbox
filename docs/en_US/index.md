@@ -302,26 +302,35 @@ the ROM path — the Games tab copies it in one click.
 # What is verified, and what is not
 
 The plugin is developed against a real arcade cabinet: Recalbox 11 on a
-Raspberry Pi 5, two-player All-in-One board, 164 systems, 83,706 games.
-Here is the honest state of each part.
+Raspberry Pi 5, two-player All-in-One board, 164 systems, 83,706 games. The
+split is clear: **the readings have been seen working on that cabinet, the
+actions mostly have not.** The former can be watched without disturbing
+anything; the latter cut a game short, shut a cabinet down or change a
+panel's colours, and have not been run on a machine in use.
 
-## Tested on that cabinet
+## Seen working on the cabinet
 
-Console discovery, polling, events taken straight from EmulationStation's
-bus, temperature and load published by that same bus, menu music, Recalbox
-challenges, RetroAchievements, real button colours on an All-in-One board,
-the Pi's power supply, network, plugged gamepads, library count, game
-description and the game being played, the dashboard tile, the Health page,
-and updating the plugin from GitHub.
+Console discovery, polling and reconnection, game and box art, genre,
+publisher, description, the game being played, temperature and load, the
+Pi's power supply, network, plugged gamepads, library count, real button
+colours, menu music, Recalbox challenges, RetroAchievements, events taken
+straight from the bus, removal of the relay once it became useless, the
+dashboard tile, the Health page, and updating the plugin from GitHub.
 
-## Tested, but not against real hardware
+## Not yet tried on a cabinet
 
-| Part | What was missing to verify it |
-| --- | --- |
-| Gamepad battery level | The test cabinet is entirely wired: `/sys/class/power_supply` is empty there. The no-wireless-gamepad behaviour is tested though — the command stays empty rather than showing a misleading zero. |
-| Launching a game, random game | Tested end to end against a fake console in Docker, so as not to interrupt a running session. |
-| Event relay placed on the console | Tested on the fake console. The real cabinet opens its bus to the network: it does not need the relay, and the plugin removes it. |
-| Wake on LAN | Needs a MAC address to be set, which the test cabinet does not have. |
+Every action that acts: launching a game or a random one, quitting the game,
+restarting the frontend, shutting down, rebooting, waking on LAN, setting
+the volume, driving the LEDs. Some are tested end to end against a fake
+console in Docker — game launching, volume, SSH command, event relay —
+which checks the code but not how a real cabinet behaves.
+
+Three more need hardware the test cabinet does not have: **gamepad battery
+level** (entirely wired), **Kodi** (disabled) and **screen control** (no
+backlight).
+
+The full list, and a ten-minute test session to clear these points, are in
+[the testing document](../essais.md).
 
 ## Not done yet
 

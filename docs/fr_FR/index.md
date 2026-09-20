@@ -364,34 +364,45 @@ servi cette semaine, et sur quels jeux.
 
 Le plugin est développé contre une borne d'arcade réelle : Recalbox 11 sur
 Raspberry Pi 5, carte All-in-One deux joueurs, 164 systèmes, 83 706 jeux.
-Voici l'état honnête de chaque partie.
+Le partage est net : **les lectures ont été vues fonctionner sur cette
+borne, les actions presque pas.** Les premières s'observent sans rien
+déranger ; les secondes coupent un jeu, éteignent une borne ou changent les
+couleurs d'un panneau, et n'ont pas été lancées sur une machine en service.
 
-## Éprouvé sur cette borne
+## Vu fonctionner sur la borne
 
-Détection des consoles, relevés, événements pris directement sur le bus
-d'EmulationStation, température et charge publiées par ce même bus, musique
-des menus, challenges Recalbox, défis RetroAchievements, couleurs réelles des
-touches d'une carte All-in-One, alimentation du Pi, réseau, manettes
-branchées, comptage de la ludothèque, description et jeu de la partie, tuile
-du dashboard, page Santé, et la mise à jour du plugin depuis GitHub.
+Détection des consoles, relevés et reconnexion, jeu et jaquette de boîte,
+genre, éditeur, description, jeu de la partie, température et charge,
+alimentation du Pi, réseau, manettes branchées, comptage de la ludothèque,
+couleurs réelles des touches, musique des menus, challenges Recalbox, défis
+RetroAchievements, événements pris directement sur le bus, retrait du relais
+devenu inutile, tuile du dashboard, page Santé, et la mise à jour du plugin
+depuis GitHub.
 
-## Éprouvé, mais pas sur du matériel réel
+## Pas encore essayé sur une borne
 
-| Partie | Ce qui manquait pour la vérifier |
-| --- | --- |
-| Niveau de batterie des manettes | La borne d'essai est entièrement filaire : `/sys/class/power_supply` y est vide. Le comportement sans manette sans fil, lui, est éprouvé — la commande reste vide plutôt que d'afficher un zéro trompeur. |
-| Lancer un jeu, jeu au hasard | Éprouvés de bout en bout sur une fausse console dans Docker, pour ne pas interrompre une partie en cours. |
-| Relais d'événements posé sur la console | Éprouvé sur la fausse console. La borne réelle ouvre son bus au réseau : elle n'a pas besoin du relais, et le plugin le retire. |
-| Réveil par le réseau | Demande une adresse MAC renseignée, ce que la borne d'essai n'a pas. |
+Toutes les actions qui agissent : lancer un jeu ou un jeu au hasard, quitter
+le jeu, relancer le frontend, éteindre, redémarrer, réveiller par le réseau,
+régler le volume, piloter les LEDs. Certaines sont éprouvées de bout en bout
+contre une fausse console dans Docker — lancement de jeu, volume, commande
+SSH, relais d'événements —, ce qui vérifie le code mais pas le
+comportement d'une vraie borne.
+
+S'y ajoutent trois cas qui demandent un matériel que la borne d'essai n'a
+pas : **le niveau de batterie des manettes** (borne entièrement filaire),
+**Kodi** (désactivé) et **le pilotage de l'écran** (pas de rétroéclairage).
+
+La liste complète, et une séance d'essai de dix minutes pour lever ces
+points, sont dans [le document d'essais](../essais.md).
 
 ## Pas encore fait
 
 Le netplay (les clés de configuration disent que la fonction est active, pas
-qu'une partie tourne — il faudrait croiser le processus de RetroArch avec ses
-connexions), la liste des manettes Bluetooth appairées, la dernière capture
-d'écran affichée comme image, le clip vidéo dans la tuile, et l'écriture de
-réglages dans `recalbox.conf`. Le détail et les raisons sont dans
-[le carnet d'évolutions](../evolutions.md).
+qu'une partie tourne — il faudrait croiser le processus de RetroArch avec
+ses connexions), la liste des manettes Bluetooth appairées, la dernière
+capture d'écran affichée comme image, le clip vidéo dans la tuile, et
+l'écriture de réglages dans `recalbox.conf`. Le détail et les raisons sont
+dans [le carnet d'évolutions](../evolutions.md).
 
 # Foire aux questions
 

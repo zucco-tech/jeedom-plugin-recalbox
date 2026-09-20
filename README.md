@@ -247,6 +247,18 @@ Le numéro de version de `plugin_info/info.json` et l'entrée de
 `docs/*/changelog.md` sont mis à jour sur `main` avant la promotion vers
 `beta`, jamais après.
 
+Le `changelog.md` de la racine est celui que le Market Jeedom vient lire. Il
+se fabrique à partir de `docs/fr_FR/changelog.md`, qui fait foi :
+
+```bash
+python3 tests/outil_changelog.py
+```
+
+`tests/test_doc.py` vérifie que les deux disent la même chose, que la
+documentation existe dans les deux langues, que la version d'`info.json` a
+bien son entrée, et que les images de la documentation sont là où elles
+prétendent être.
+
 ## Licence
 
 GPL-3.0.

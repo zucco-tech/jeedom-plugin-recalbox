@@ -1,0 +1,87 @@
+"""Vérifie que la documentation tient debout, et que le Market y trouvera son compte.
+
+    python3 tests/test_doc.py
+
+Le Market Jeedom publie la documentation depuis docs/fr_FR/index.md, tous
+les jours à midi cinq, et attend un changelog à la racine du dépôt. Rien de
+tout cela n'échoue bruyamment quand c'est absent ou périmé : une doc
+manquante s'affiche vide, un changelog en retard ne dit rien. D'où ces
+contrôles.
+"""
+import io
+import json
+import os
+import re
+import sys
+
+RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(RACINE)
+sys.path.insert(0, os.path.join(RACINE, 'tests'))
+import outil_changelog
+
+rates = 0
+
+
+def verifie(condition, texte):
+    global rates
+    print(('  ok   ' if condition else '  RATÉ ') + texte)
+    if not condition:
+        rates += 1
+
+
+def lire(chemin):
+    return io.open(chemin, encoding='utf-8').read()
+
+
+info = json.load(io.open('plugin_info/info.json', encoding='utf-8'))
+version = info['version']
+
+print('-- ce que le Market vient chercher --')
+verifie(os.path.exists('changelog.md'), 'un changelog à la racine du dépôt')
+verifie(lire('changelog.md') == outil_changelog.fabriquer(),
+        'et il dit la même chose que docs/fr_FR/changelog.md '
+        '(sinon : python3 tests/outil_changelog.py)')
+for langue in info['language']:
+    verifie(os.path.exists('docs/%s/index.md' % langue),
+            'la documentation en %s, là où le robot la lit' % langue)
+    verifie(os.path.exists('docs/%s/changelog.md' % langue),
+            'son journal des versions en %s' % langue)
+verifie(os.path.exists('LICENSE'), 'la licence, que le Market demande')
+verifie(info.get('licence', '') != '' and info.get('author', '') != '',
+        'la licence et l’auteur déclarés dans info.json')
+
+print('-- la version --')
+for chemin in ('docs/fr_FR/changelog.md', 'docs/en_US/changelog.md'):
+    verifie(re.search(r'^## %s\s*$' % re.escape(version), lire(chemin), re.M) is not None,
+            '%s a bien une entrée pour la version %s' % (os.path.basename(chemin), version))
+
+print('-- les liens que le Market publiera --')
+for cle in ('documentation', 'changelog'):
+    url = info.get(cle, '')
+    verifie('#language#' in url, '%s : l’URL porte le marqueur de langue' % cle)
+    for langue in info['language']:
+        chemin = re.sub(r'^https://github\.com/[^/]+/[^/]+/blob/[^/]+/', '',
+                        url.replace('#language#', langue))
+        verifie(os.path.exists(chemin),
+                '%s existe pour %s' % (chemin, langue))
+
+print('-- les images de la documentation --')
+for langue in info['language']:
+    chemin = 'docs/%s/index.md' % langue
+    dossier = os.path.dirname(chemin)
+    for lien in re.findall(r'!\[[^\]]*\]\(([^)]+)\)', lire(chemin)):
+        if lien.startswith('http'):
+            continue
+        verifie(os.path.exists(os.path.normpath(os.path.join(dossier, lien))),
+                'l’image %s de la doc %s est bien là' % (lien, langue))
+
+print('-- la documentation dit ce qu’elle doit --')
+for langue, attendu in (('fr_FR', ('# Prérequis', 'Ce qui est vérifié')),
+                        ('en_US', ('# Requirements', 'What is verified'))):
+    texte = lire('docs/%s/index.md' % langue)
+    for titre in attendu:
+        verifie(titre in texte, '%s : la section « %s »' % (langue, titre))
+
+print()
+print('Échecs : %d' % rates)
+sys.exit(1 if rates else 0)

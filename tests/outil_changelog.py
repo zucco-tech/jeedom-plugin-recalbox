@@ -1,7 +1,6 @@
 """Le changelog que le Market attend à la racine, tiré de celui qui fait foi."""
 import io
 import os
-import re
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) \
     if __file__.startswith('/home/homehainy/dev/jeedom') else '.'

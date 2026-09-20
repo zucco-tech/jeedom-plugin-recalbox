@@ -7,7 +7,8 @@ décrit le challenge et le classement des cent premiers, standing.json dit
 où nous en sommes. Le relevé n'en rapatrie que ce qui s'affiche — le
 reste de current.json, quarante kilo-octets, est le code des règles.
 
-Le relevé ci-dessous vient d'une borne réelle, le 20 septembre 2026.
+Le relevé ci-dessous a la forme de ce qu'une borne réelle publie, le
+20 septembre 2026 ; les pseudonymes du classement sont inventés.
 """
 import datetime
 import json
@@ -35,11 +36,11 @@ REEL = json.dumps({
     "systeme": "nes",
     "fin": "2026-09-20T21:59:00.000Z",
     "joueurs": 100, "rang": 0, "ggs": 0, "score": 0,
-    "top": [{"r": 1, "p": "LeBigDaddy", "s": 620100},
-            {"r": 2, "p": "Daga", "s": 618600},
-            {"r": 3, "p": "Growlfyy", "s": 613900},
-            {"r": 4, "p": "xDavexxx", "s": 608700},
-            {"r": 5, "p": "Jérôme Glassmann", "s": 606500}]})
+    "top": [{"r": 1, "p": "Pixelle", "s": 620100},
+            {"r": 2, "p": "Kanabo", "s": 618600},
+            {"r": 3, "p": "Vif-Argent", "s": 613900},
+            {"r": 4, "p": "Tonnerre", "s": 608700},
+            {"r": 5, "p": "Mélodie Vasseur", "s": 606500}]})
 
 MIDI = datetime.datetime(2026, 9, 20, 15, 59, tzinfo=datetime.timezone.utc)
 
@@ -52,7 +53,7 @@ verifie(v.get('challenge_restant') == '6 heures',
         'le temps qu’il reste, compté depuis une fin en temps universel')
 verifie(v.get('challenge_resume') == 'Pas encore joué',
         'sans rang, on n’a pas encore joué')
-verifie(json.loads(v.get('challenge_top'))[0]['p'] == 'LeBigDaddy',
+verifie(json.loads(v.get('challenge_top'))[0]['p'] == 'Pixelle',
         'la tête du classement voyage en JSON, pour la tuile')
 
 print('-- quand on est classé --')

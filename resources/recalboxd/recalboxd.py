@@ -292,9 +292,12 @@ echo "cpustat=$(head -1 /proc/stat 2>/dev/null)"
 echo "meminfo=$(awk '/^MemTotal:|^MemAvailable:/{printf "%s ", $2}' /proc/meminfo 2>/dev/null)"
 echo "disk=$(df -k /recalbox/share 2>/dev/null | tail -1 | awk '{print $2" "$3" "$4}')"
 echo "temp=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)"
-echo "volume=$(grep -E '^[ ]*audio\.volume[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
-echo "musique=$(grep -E '^[ ]*audio\.bgmusic[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
-echo "ip=$(ip -4 addr show scope global 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | head -1)"
+echo "volume=$(grep -E '^[ ]*audio\.volume[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 \
+    | tr -d ' ')"
+echo "musique=$(grep -E '^[ ]*audio\.bgmusic[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 \
+    | tr -d ' ')"
+echo "ip=$(ip -4 addr show scope global 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 \
+    | head -1)"
 echo "frontend=$(__jeedom_presence '[e]mulationstation')"
 echo "emulateur_actif=$(__jeedom_presence '[e]mulatorlauncher')"
 echo "kodi=$(__jeedom_presence '[k]odi')"
@@ -319,7 +322,9 @@ echo "leds_index=$(cat /sys/class/leds/aio_p1_b1_1/multi_index 2>/dev/null)"
 MUS=""
 for p in /proc/[0-9]*; do
     grep -qa emulationstation "$p/cmdline" 2>/dev/null || continue
-    M=$(ls -l "$p/fd" 2>/dev/null | grep -oE "/[^ ]*\.(mp3|ogg|flac|wav)|/[^ ]*\.music/\.cache/[a-f0-9]+" | head -1)
+    M=$(ls -l "$p/fd" 2>/dev/null \
+        | grep -oE "/[^ ]*\.(mp3|ogg|flac|wav)|/[^ ]*\.music/\.cache/[a-f0-9]+" \
+        | head -1)
     [ -n "$M" ] && MUS="$M" && break
 done
 echo "musique_fichier=$MUS"
@@ -333,23 +338,31 @@ echo "musique_fichier=$MUS"
 case "$MUS" in
   */.cache/*)
     LISTE="${MUS%/.cache/*}/.list"
-    [ -f "$LISTE" ] && echo "musique_liste=$(tr '\n' ' ' < "$LISTE" | sed 's/},{/}\n{/g' | grep -F "\"${MUS##*/}\"" | head -1 | b64 | tr -d '\n')"
+    [ -f "$LISTE" ] && echo "musique_liste=$(tr '\n' ' ' < "$LISTE" | sed 's/},{/}\n{/g' \
+        | grep -F "\"${MUS##*/}\"" | head -1 | b64 | tr -d '\n')"
     ;;
 esac
 # Toutes les LEDs d'un coup : un seul grep plutôt que trois lectures
 # par bouton, et les retours à la ligne aplatis pour tenir sur une ligne.
-echo "leds_etat=$(grep -H '' /sys/class/leds/aio_*/brightness /sys/class/leds/aio_*/multi_intensity 2>/dev/null | tr '\n' ';')"
+echo "leds_etat=$(grep -H '' /sys/class/leds/aio_*/brightness \
+    /sys/class/leds/aio_*/multi_intensity 2>/dev/null \
+    | tr '\n' ';')"
 # Le compte RetroAchievements de la console. Son mot de passe reste
 # chez elle : le plugin n'en a pas besoin et ne le lit pas.
-echo "ra_actif=$(grep -E '^[ ]*global\.retroachievements[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
-echo "ra_pseudo=$(grep -E '^[ ]*global\.retroachievements\.username[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
-echo "ra_hardcore=$(grep -E '^[ ]*global\.retroachievements\.hardcore[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "ra_actif=$(grep -E '^[ ]*global\.retroachievements[ ]*=' @CONF@ 2>/dev/null | head -1 \
+    | cut -d= -f2 | tr -d ' ')"
+echo "ra_pseudo=$(grep -E '^[ ]*global\.retroachievements\.username[ ]*=' @CONF@ 2>/dev/null \
+    | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "ra_hardcore=$(grep -E '^[ ]*global\.retroachievements\.hardcore[ ]*=' @CONF@ 2>/dev/null \
+    | head -1 | cut -d= -f2 | tr -d ' ')"
 echo "leds=$LEDS"
 echo "manettes=$(ls /dev/input/js* 2>/dev/null | wc -l)"
 # La dernière capture d'écran. Les dossiers partagés se remplissent de
 # fichiers qui n'en sont pas — vignettes Synology, Thumbs.db — d'où le
 # filtre sur l'extension.
-echo "capture=$(ls -t /recalbox/share/screenshots/*.png /recalbox/share/screenshots/*.jpg 2>/dev/null | head -1)"
+echo "capture=$(ls -t /recalbox/share/screenshots/*.png \
+    /recalbox/share/screenshots/*.jpg 2>/dev/null \
+    | head -1)"
 # Le nom des manettes : « AllInOneP1 », « 8BitDo SN30 Pro »… Le bouton
 # d'alimentation et les prises HDMI sont aussi des entrées : on les écarte.
 # Les manettes sans fil annoncent leur niveau comme une batterie, avec
@@ -358,24 +371,31 @@ echo "capture=$(ls -t /recalbox/share/screenshots/*.png /recalbox/share/screensh
 for b in /sys/class/power_supply/*; do
     [ -d "$b" ] || continue
     [ "$(cat "$b/scope" 2>/dev/null)" = "Device" ] || continue
-    echo "batterie=$(basename "$b")|$(cat "$b/capacity" 2>/dev/null)|$(cat "$b/status" 2>/dev/null)|$(cat "$b/model_name" 2>/dev/null)"
+    echo "batterie=$(basename "$b")|$(cat "$b/capacity" 2>/dev/null) \
+|$(cat "$b/status" 2>/dev/null)|$(cat "$b/model_name" 2>/dev/null)"
 done
-echo "manettes_noms=$(grep -E '^N: Name' /proc/bus/input/devices 2>/dev/null | cut -d'"' -f2 | grep -viE 'hdmi|pwr_button|power button|headset|gpio' | tr '\n' '|')"
+echo "manettes_noms=$(grep -E '^N: Name' /proc/bus/input/devices 2>/dev/null | cut -d'"' -f2 \
+    | grep -viE 'hdmi|pwr_button|power button|headset|gpio' | tr '\n' '|')"
 # L'alimentation du Pi. Le bit 0 dit « sous-tension maintenant », le bit 1
 # « bridé par la chaleur », et les bits 16-17 gardent la trace des
 # incidents depuis le démarrage. C'est la panne la plus courante d'une
 # borne, et la plus difficile à voir de loin.
 echo "throttled=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)"
 echo "reseau=$(ip -o -4 route get 1.1.1.1 2>/dev/null | grep -oE 'dev [a-z0-9]+' | cut -d' ' -f2)"
-echo "reseau_debit=$(cat /sys/class/net/$(ip -o -4 route get 1.1.1.1 2>/dev/null | grep -oE 'dev [a-z0-9]+' | cut -d' ' -f2)/speed 2>/dev/null)"
+echo "reseau_debit=$(cat /sys/class/net/$(ip -o -4 route get 1.1.1.1 2>/dev/null \
+    | grep -oE 'dev [a-z0-9]+' | cut -d' ' -f2)/speed 2>/dev/null)"
 echo "ssid=$(iwgetid -r 2>/dev/null)"
-echo "maj_branche=$(grep -E '^[ ]*updates\.type[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
-echo "maj_active=$(grep -E '^[ ]*updates\.enabled[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "maj_branche=$(grep -E '^[ ]*updates\.type[ ]*=' @CONF@ 2>/dev/null | head -1 \
+    | cut -d= -f2 | tr -d ' ')"
+echo "maj_active=$(grep -E '^[ ]*updates\.enabled[ ]*=' @CONF@ 2>/dev/null | head -1 \
+    | cut -d= -f2 | tr -d ' ')"
 echo "modele=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
 # Le niveau de patron tient dans la saveur de la clé ; la clé elle-même n'a
 # rien à faire dans Jeedom.
-echo "patron=$(grep -oE 'PATRON-FLAVOR-[A-Z0-9-]+' @CONF@ 2>/dev/null | head -1 | sed 's/PATRON-FLAVOR-//')"
-echo "musique_volume=$(grep -E '^[ ]*audio\.music\.volume[ ]*=' @CONF@ 2>/dev/null | head -1 | cut -d= -f2 | tr -d ' ')"
+echo "patron=$(grep -oE 'PATRON-FLAVOR-[A-Z0-9-]+' @CONF@ 2>/dev/null | head -1 \
+    | sed 's/PATRON-FLAVOR-//')"
+echo "musique_volume=$(grep -E '^[ ]*audio\.music\.volume[ ]*=' @CONF@ 2>/dev/null | head -1 \
+    | cut -d= -f2 | tr -d ' ')"
 echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 '''.replace('@CONF@', CONF_RECALBOX)
 
@@ -1237,7 +1257,8 @@ class Console:
             # et la socket peut rester ouverte sans rien porter.
             transport.set_keepalive(15)
         self.client = client
-        log.info('%s : connecté en SSH (%s@%s:%d)', self.etiquette, self.utilisateur, self.hote, self.port)
+        log.info('%s : connecté en SSH (%s@%s:%d)', self.etiquette,
+                 self.utilisateur, self.hote, self.port)
 
     def executer_shell(self, commande, timeout=DELAI_COMMANDE):
         """Exécute une commande sur la console et renvoie (code, sortie)."""
@@ -1571,7 +1592,8 @@ class Console:
         else:
             code, sortie = self.executer_shell(
                 'ls -1 %s/*/gamelist.xml 2>/dev/null' % shlex.quote(self.roms), timeout=30)
-            listes = [l.strip() for l in sortie.splitlines() if l.strip().endswith('.xml')]
+            listes = [ligne.strip() for ligne in sortie.splitlines()
+                      if ligne.strip().endswith('.xml')]
             if not listes:
                 raise RuntimeError('aucune ludothèque trouvée sur la console')
             liste = random.choice(listes)
@@ -1935,11 +1957,12 @@ class Console:
 
         try:
             code, sortie = self.executer_shell(commande)
-        except Exception as exc:
+        except Exception:
             # Couper le courant coupe aussi la session SSH : ce n'est pas une
             # panne, c'est l'ordre qui a été exécuté.
             if action in ('arreter', 'redemarrer'):
-                log.info('%s : %s — la session SSH s\'est refermée, c\'est attendu', self.etiquette, action)
+                log.info('%s : %s — la session SSH s\'est refermée, c\'est attendu',
+                         self.etiquette, action)
                 self.reveil.set()
                 return 'ordre envoyé'
             raise
@@ -1987,7 +2010,8 @@ class Parc:
                     self.consoles[eq_id] = Console(
                         eq_id, entree, self.jeedom, self.relais_modele,
                         self.callback_lan, self.apikey)
-        log.info('parc : %s', ', '.join(c.nom or str(i) for i, c in self.consoles.items()) or 'vide')
+            noms = ', '.join(c.nom or str(i) for i, c in self.consoles.items())
+            log.info('parc : %s', noms or 'vide')
 
     def console(self, eq_id):
         console = self.consoles.get(int(eq_id))
@@ -2011,7 +2035,8 @@ class Parc:
                 n=0
                 # <game> ou <game id="…"> — mais pas <gameList>, et plusieurs
                 # balises peuvent tenir sur une même ligne.
-                [ -f "$d/gamelist.xml" ] && n=$(grep -o "<game[ >]" "$d/gamelist.xml" 2>/dev/null | wc -l)
+                [ -f "$d/gamelist.xml" ] && n=$(grep -o "<game[ >]" "$d/gamelist.xml" 2>/dev/null \
+                    | wc -l)
                 echo "$s|$n"
             done
         ''' % console.roms, timeout=60)

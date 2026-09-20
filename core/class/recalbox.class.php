@@ -847,7 +847,7 @@ class recalbox extends eqLogic
      *
      * Recalbox partage ses jeux en Samba : son nom de station est annoncé sur
      * le réseau local, et se demande sans mot de passe. C'est ce nom-là —
-     * BORNEARCADE, RECALBOX… — qu'un utilisateur reconnaît, bien plus que le
+     * RECALBOX, BORNE-ARCADE… — qu'un utilisateur reconnaît, bien plus que le
      * titre de la page de son gestionnaire web.
      *
      * Les questions partent toutes ensemble et on écoute une seule fois :

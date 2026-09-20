@@ -138,7 +138,7 @@ route `/api/status` qui rend exactement le même JSON que le sujet MQTT
 `EventJson` — l'état du frontend, le jeu, ses médias, ses métadonnées.
 
 ```
-$ curl -s http://192.168.1.50:81/api/status
+$ curl -s http://<console>:81/api/status
 {"Action":"startgameclip","System":{"System":"Game Boy","SystemId":"gb",…},
  "Game":{"Game":"Looney Tunes","BoxPath":"…","Developer":"Sunsoft",…}}
 ```

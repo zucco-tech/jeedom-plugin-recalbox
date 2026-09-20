@@ -59,8 +59,12 @@ parle, pas le relevé.
 ### Avant de commencer
 
 Renseigner l'**adresse MAC** dans la configuration de la console, sans quoi
-le réveil par le réseau ne peut pas être essayé. Pour la borne d'essai :
-`00:11:22:33:44:55`.
+le réveil par le réseau ne peut pas être essayé. Elle se lit sur la console
+même :
+
+```bash
+cat /sys/class/net/eth0/address
+```
 
 ### 1. Le volume — sans risque
 

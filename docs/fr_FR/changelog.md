@@ -2,6 +2,7 @@
 
 ## 1.1
 
+- Allumer la console par le réseau, relevé adaptatif au repos, dossier des jeux réglable.
 - Tuile de dashboard : jaquette du jeu, courbes de température et de charge,
   panneau d'arcade aux couleurs réelles des touches, mesures en pied.
 - Matériel de la borne : carte, LEDs, manettes, machine, niveau de patron.

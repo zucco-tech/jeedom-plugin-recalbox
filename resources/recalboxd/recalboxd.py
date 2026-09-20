@@ -72,6 +72,34 @@ ETATS = {
 }
 
 
+def paquet_magique(mac):
+    """Le paquet qui réveille une machine : six octets à 0xFF, puis seize
+    fois son adresse matérielle."""
+    propre = ''.join(c for c in str(mac or '') if c in '0123456789abcdefABCDEF')
+    if len(propre) != 12:
+        raise RuntimeError('adresse MAC attendue, par exemple 00:11:22:33:44:55')
+    octets = bytes.fromhex(propre)
+    return b'\xff' * 6 + octets * 16
+
+
+def reveiller(mac, diffusion='255.255.255.255'):
+    """
+    Envoie le paquet magique, sur les deux ports d'usage.
+
+    Une console éteinte n'a pas d'adresse IP : on s'adresse à tout le
+    réseau, et c'est sa carte qui reconnaît la sienne dans le paquet.
+    """
+    paquet = paquet_magique(mac)
+    prise = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    prise.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    try:
+        for port in (9, 7):
+            prise.sendto(paquet, (diffusion, port))
+    finally:
+        prise.close()
+    return 'réveil envoyé à %s' % mac
+
+
 def signature_de(config):
     """Les réglages qui, en changeant, imposent de refaire la connexion."""
     return (str(config.get('hote') or '').strip(),
@@ -80,6 +108,9 @@ def signature_de(config):
             str(config.get('motdepasse') or ''),
             str(config.get('cle') or '').strip(),
             max(5, int(config.get('intervalle') or 10)),
+            max(5, int(config.get('intervalle_repos') or 0)),
+            str(config.get('mac') or '').strip(),
+            str(config.get('roms') or '').strip().rstrip('/'),
             bool(int(config.get('relais') or 0)),
             str(config.get('jeton') or ''),
             str(config.get('name') or ''))
@@ -297,7 +328,7 @@ def couleurs_leds(brut, annonce=None):
     return touches
 
 
-def absolu(chemin, systeme):
+def absolu(chemin, systeme, racine=None):
     """
     Un chemin de gamelist, ramené à son adresse réelle.
 
@@ -309,7 +340,7 @@ def absolu(chemin, systeme):
         return chemin
     if chemin.startswith('./'):
         chemin = chemin[2:]
-    return '%s/%s/%s' % (CHEMIN_ROMS, systeme, chemin)
+    return '%s/%s/%s' % (racine or CHEMIN_ROMS, systeme, chemin)
 
 
 def lire_collecte(sortie):
@@ -475,7 +506,7 @@ def ordre_leds_clignoter(fois=3):
     return ORDRE_LEDS_CLIGNOTER % {'leds': LEDS, 'n': fois}
 
 
-def ordre_lancer_jeu(systeme, rom):
+def ordre_lancer_jeu(systeme, rom, racine=None):
     """
     Lance un jeu sans passer par le frontend : on arrête ce qui tourne, puis
     on appelle le lanceur de Recalbox (emulatorlauncher), celui-là même
@@ -487,12 +518,13 @@ def ordre_lancer_jeu(systeme, rom):
     """
     if not rom:
         raise RuntimeError('aucun jeu indiqué')
+    racine = racine or CHEMIN_ROMS
     rom = rom.strip()
     if not rom.startswith('/'):
-        rom = CHEMIN_ROMS + '/' + rom.lstrip('/')
+        rom = racine + '/' + rom.lstrip('/')
     if not systeme:
         # « snes/Super Mario.smc » : le système est le dossier sous roms/.
-        reste = rom[len(CHEMIN_ROMS):].strip('/') if rom.startswith(CHEMIN_ROMS) else ''
+        reste = rom[len(racine):].strip('/') if rom.startswith(racine) else ''
         systeme = reste.split('/')[0] if '/' in reste else ''
     if not systeme:
         raise RuntimeError('système introuvable pour : %s' % rom)
@@ -580,6 +612,13 @@ class Console:
         self.motdepasse = str(config.get('motdepasse') or '')
         self.cle = str(config.get('cle') or '').strip()
         self.intervalle = max(5, int(config.get('intervalle') or 10))
+        # Au repos, la console n'a rien d'urgent à dire : on l'interroge moins
+        # souvent, et on retrouve la cadence vive dès qu'un jeu démarre.
+        self.intervalle_repos = max(self.intervalle, int(config.get('intervalle_repos') or 0))
+        self.mac = str(config.get('mac') or '').strip()
+        # Une borne peut ranger ses jeux ailleurs : sur un disque, un partage.
+        self.roms = str(config.get('roms') or '').strip().rstrip('/') or CHEMIN_ROMS
+        self.en_jeu = False
         self.relais_voulu = bool(int(config.get('relais') or 0))
         self.jeton = str(config.get('jeton') or '')
         self.jeedom = jeedom
@@ -599,7 +638,9 @@ class Console:
 
     def signature(self):
         return (self.hote, self.port, self.utilisateur, self.motdepasse, self.cle,
-                self.intervalle, self.relais_voulu, self.jeton, self.nom)
+                self.intervalle, self.intervalle_repos, self.mac,
+                '' if self.roms == CHEMIN_ROMS else self.roms,
+                self.relais_voulu, self.jeton, self.nom)
 
     def tout_redire(self):
         """Oublie ce qu'on a déjà envoyé, pour tout renvoyer au prochain relevé.
@@ -710,11 +751,13 @@ class Console:
             if code != 0 and not sortie.strip():
                 raise RuntimeError('relevé sans réponse')
             brut = lire_collecte(sortie)
-            self._changer(self._traduire(brut))
+            valeurs = self._traduire(brut)
+            self.en_jeu = valeurs.get('jeu_en_cours') == 1
+            self._changer(valeurs)
             if self.relais_voulu and brut.get('relais', '0') == '0':
                 # Le frontend a redémarré, ou quelqu'un a tué le script.
                 self._lancer_relais()
-            self.reveil.wait(self.intervalle)
+            self.reveil.wait(self.intervalle if self.en_jeu else self.intervalle_repos)
             self.reveil.clear()
 
     def _hors_ligne(self):
@@ -976,6 +1019,15 @@ class Console:
     def executer(self, action, valeur=None):
         if action == 'oublier_cle':
             return oublier_empreinte(self.hote, self.port)
+        if action == 'allumer':
+            # Une console éteinte n'a pas de connexion SSH : cet ordre-là ne
+            # passe pas par elle, mais par sa carte réseau.
+            if not self.mac:
+                raise RuntimeError('aucune adresse MAC : le réveil par le réseau '
+                                   'demande de la renseigner')
+            resultat = reveiller(self.mac)
+            self.reveil.set()
+            return resultat
         if self.client is None:
             raise RuntimeError('%s : console hors ligne' % self.etiquette)
 
@@ -1010,7 +1062,7 @@ class Console:
             commande = ordre_ecran(action == 'ecran_on')
         elif action == 'lancer_jeu':
             titre, message = (valeur or {}).get('title', ''), (valeur or {}).get('message', '')
-            commande = ordre_lancer_jeu(titre.strip(), message.strip())
+            commande = ordre_lancer_jeu(titre.strip(), message.strip(), self.roms)
         elif action == 'commande':
             commande = (valeur or {}).get('message', '').strip()
             if not commande:
@@ -1099,7 +1151,7 @@ class Parc:
                 [ -f "$d/gamelist.xml" ] && n=$(grep -o "<game[ >]" "$d/gamelist.xml" 2>/dev/null | wc -l)
                 echo "$s|$n"
             done
-        ''' % CHEMIN_ROMS, timeout=60)
+        ''' % console.roms, timeout=60)
         systemes = []
         for ligne in sortie.splitlines():
             if '|' in ligne:
@@ -1119,7 +1171,7 @@ class Parc:
         systeme = str(systeme).strip().strip('/')
         if not systeme or '/' in systeme:
             raise RuntimeError('système invalide')
-        chemin = '%s/%s/gamelist.xml' % (CHEMIN_ROMS, systeme)
+        chemin = '%s/%s/gamelist.xml' % (console.roms, systeme)
         with console.verrou:
             if console.client is None:
                 raise RuntimeError('console hors ligne')
@@ -1136,12 +1188,12 @@ class Parc:
             chemin_rom = (jeu.findtext('path') or '').strip()
             if not chemin_rom:
                 continue
-            chemin_rom = absolu(chemin_rom, systeme)
+            chemin_rom = absolu(chemin_rom, systeme, console.roms)
             nom = (jeu.findtext('name') or os.path.basename(chemin_rom)).strip()
             if filtre and filtre not in nom.lower():
                 continue
             image = absolu((jeu.findtext('image') or jeu.findtext('thumbnail') or '').strip(),
-                           systeme)
+                           systeme, console.roms)
             jeux.append({'nom': nom, 'chemin': chemin_rom, 'image': image,
                          'favori': (jeu.findtext('favorite') or '').lower() == 'true'})
             if len(jeux) >= limite:
@@ -1158,7 +1210,8 @@ class Parc:
         """
         console = self.console(eq_id)
         chemin = str(chemin or '')
-        if not chemin.startswith('/recalbox/share/') or '/..' in chemin:
+        permis = ('/recalbox/share/', console.roms.rstrip('/') + '/')
+        if not chemin.startswith(permis) or '/..' in chemin:
             raise RuntimeError('chemin d\'image refusé : %s' % chemin)
         with console.verrou:
             if console.client is None:

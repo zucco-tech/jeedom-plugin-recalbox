@@ -104,6 +104,7 @@ class recalbox extends eqLogic
         'lancer_jeu'          => array('Lancer un jeu', 'message', '', 0, 'jeu'),
         'arreter'             => array('Éteindre', 'other', '', 1, 'controle'),
         'redemarrer'          => array('Redémarrer', 'other', '', 1, 'controle'),
+        'allumer'             => array('Allumer', 'other', '', 0, 'controle'),
         'redemarrer_frontend' => array('Redémarrer le frontend', 'other', '', 1, 'controle'),
         'volume_regler'       => array('Régler le volume', 'slider', 'volume', 0, 'controle'),
         'lancer_kodi'         => array('Lancer Kodi', 'other', '', 0, 'kodi'),
@@ -430,6 +431,9 @@ class recalbox extends eqLogic
                 'motdepasse'   => (string) utils::decrypt($eqLogic->getConfiguration('motdepasse', '')),
                 'cle'          => trim($eqLogic->getConfiguration('cle', '')),
                 'intervalle'   => (int) $eqLogic->getConfiguration('intervalle', self::INTERVALLE_DEFAUT),
+                'intervalle_repos' => (int) $eqLogic->getConfiguration('intervalle_repos', 0),
+                'mac'          => trim($eqLogic->getConfiguration('mac', '')),
+                'roms'         => trim($eqLogic->getConfiguration('roms', '')),
                 'relais'       => (int) $eqLogic->getConfiguration('relais', 1),
                 'jeton'        => $eqLogic->jeton(),
             );
@@ -1115,6 +1119,14 @@ class recalbox extends eqLogic
      * et « commande SSH libre ») : on les relit ici, pour qu'une mise à jour
      * du plugin ne change rien à ce qu'ils affichent.
      */
+    /* Réveiller une machine par le réseau demande son adresse matérielle, et
+       que sa carte sache le faire — un Raspberry Pi, non. Sans adresse
+       renseignée, la commande n'est pas créée. */
+    public function reveillable()
+    {
+        return trim((string) $this->getConfiguration('mac', '')) !== '';
+    }
+
     public function groupeActif($_groupe)
     {
         if ($_groupe === '') {
@@ -1142,6 +1154,9 @@ class recalbox extends eqLogic
         foreach (array('info' => self::INFOS, 'action' => self::ACTIONS) as $type => $liste) {
             foreach ($liste as $logical => $def) {
                 $actif = $this->groupeActif($def[4]);
+                if ($logical === 'allumer') {
+                    $actif = $actif && $this->reveillable();
+                }
                 $cmd = $this->getCmd($type, $logical);
                 if (!is_object($cmd)) {
                     if (!$actif) {

@@ -65,7 +65,18 @@ Recalbox version, presence of the event bus, of a way to call Jeedom back, and
 of the clean shutdown tool.
 
 The **advanced settings** hold what you hardly ever touch: SSH port, user,
-private key, and the command groups.
+private key, and the command groups. Three more join them when needed:
+
+- **Poll when idle**: when no game is running, the console has nothing urgent
+  to say. Polling every 30 s at rest and every 10 s in game asks less of it
+  without losing sight of anything.
+- **Wake on network**: the console's hardware address. Once filled in, it
+  brings up the **Turn on** command, which sends a magic packet over the
+  network — a console that is off no longer has an IP address, its network
+  card answers instead. A Raspberry Pi cannot wake up this way; an x86 machine
+  often can, if its BIOS allows it.
+- **Games folder**: for a cabinet that keeps its ROMs elsewhere, on an
+  external drive or a network share.
 
 ## Command groups
 
@@ -115,6 +126,7 @@ view unchanged.
 | --- | --- |
 | Refresh | Forces an immediate poll |
 | Shut down / Reboot | Stops the running emulator, then powers off or reboots |
+| Turn on | Wakes the console over the network, if its hardware address is set |
 | Quit the game | Closes the emulator and goes back to the menus |
 | Restart the frontend | Restarts EmulationStation |
 | Launch Kodi | If Kodi is installed on the console |

@@ -240,6 +240,33 @@ sendVarToJS('recalbox_aucune', count($eqLogics) === 0 ? 1 : 0);
                 </div>
               </div>
               <div class="form-group">
+                <label class="col-sm-4 control-label">{{Relevé au repos}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Quand aucun jeu ne tourne, la console n'a rien d'urgent à dire : on peut l'interroger moins souvent. Laisser vide pour garder la même cadence tout le temps.}}"></i></sup>
+                </label>
+                <div class="col-sm-3">
+                  <div class="input-group">
+                    <input type="number" min="5" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="intervalle_repos" placeholder="30"/>
+                    <span class="input-group-addon">{{s}}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label">{{Dossier des jeux}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Où la console range ses jeux, si ce n'est pas l'endroit habituel — un disque externe, un partage réseau. Laisser vide pour /recalbox/share/roms.}}"></i></sup>
+                </label>
+                <div class="col-sm-6">
+                  <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="roms" placeholder="/recalbox/share/roms"/>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label">{{Réveil par le réseau}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{L'adresse matérielle de la console, pour la rallumer par un paquet magique. La commande « Allumer » n'apparaît que si elle est renseignée. Un Raspberry Pi ne sait pas se réveiller ainsi.}}"></i></sup>
+                </label>
+                <div class="col-sm-6">
+                  <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="mac" placeholder="00:11:22:33:44:55"/>
+                </div>
+              </div>
+              <div class="form-group">
                 <label class="col-sm-4 control-label">{{Commandes à créer}}
                   <sup><i class="fas fa-question-circle tooltips" title="{{Chaque groupe décoché masque ses commandes sans les supprimer : leur historique et les scénarios qui s'en servent restent intacts, et les recocher les fait réapparaître.}}"></i></sup>
                 </label>

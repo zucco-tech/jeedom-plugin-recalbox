@@ -66,7 +66,19 @@ Recalbox, présence du bus d'événements, de quoi rappeler Jeedom, et de l'outi
 d'arrêt propre.
 
 Les **réglages avancés** contiennent ce qu'on ne touche presque jamais : port
-SSH, utilisateur, clé privée, et les groupes de commandes.
+SSH, utilisateur, clé privée, et les groupes de commandes. Trois s'y ajoutent
+au besoin :
+
+- **Relevé au repos** : quand aucun jeu ne tourne, la console n'a rien
+  d'urgent à dire. Un relevé toutes les 30 s au repos et toutes les 10 s en
+  jeu la sollicite moins sans rien perdre de vue.
+- **Réveil par le réseau** : l'adresse matérielle de la console. Renseignée,
+  elle fait apparaître la commande **Allumer**, qui envoie un paquet magique
+  sur le réseau — une console éteinte n'a plus d'adresse IP, c'est sa carte
+  réseau qui répond. Un Raspberry Pi ne sait pas se réveiller ainsi ; une
+  machine x86 le sait souvent, si son BIOS l'autorise.
+- **Dossier des jeux** : pour une borne qui range ses ROMs ailleurs, sur un
+  disque externe ou un partage.
 
 ## Les groupes de commandes
 
@@ -117,6 +129,7 @@ les fait réapparaître telles quelles.
 | --- | --- |
 | Rafraîchir | Force un relevé immédiat |
 | Éteindre / Redémarrer | Arrête l'émulateur en cours, puis coupe ou redémarre |
+| Allumer | Réveille la console par le réseau, si son adresse matérielle est renseignée |
 | Quitter le jeu | Ferme l'émulateur et revient aux menus |
 | Redémarrer le frontend | Relance EmulationStation |
 | Lancer Kodi | Si Kodi est installé sur la console |

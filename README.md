@@ -44,16 +44,41 @@ Dans Jeedom : **Plugins → Gestion des plugins → ➕ → Github**, puis :
 
 | Champ | Valeur |
 | --- | --- |
-| Utilisateur | `zucco-tech` |
-| Dépôt | `jeedom-plugin-recalbox` |
+| Utilisateur ou organisation | `zucco-tech` |
+| Nom du dépôt | `jeedom-plugin-recalbox` |
+| Token | voir ci-dessous — **ce dépôt est privé, il est obligatoire** |
 | Branche | `stable`, ou `beta` pour recevoir les versions en essai |
 
-Jeedom retient ces trois champs : le bouton **Mettre à jour** de la page du
-plugin va rechercher la branche choisie. Passer de `beta` à `stable` ou
-l'inverse se fait en modifiant la source, sans désinstaller.
+Jeedom retient ces champs : le bouton **Mettre à jour** de la page du plugin
+va rechercher la branche choisie. Passer de `beta` à `stable` ou l'inverse se
+fait en modifiant la source, sans désinstaller.
 
 Après chaque mise à jour, installez les dépendances si la page du plugin le
 demande, puis redémarrez le démon.
+
+### Le jeton d'accès
+
+Ce dépôt est privé : sans jeton, Jeedom ne peut ni lire la branche ni
+télécharger le plugin. Le symptôme est discret — la version distante
+s'affiche `error`, et la mise à jour échoue sur « Erreur lors du
+téléchargement - Fichier non créé ».
+
+Sur GitHub : **Settings → Developer settings → Personal access tokens →
+Fine-grained tokens → Generate new token**.
+
+| Réglage | Valeur |
+| --- | --- |
+| Repository access | *Only select repositories* → `jeedom-plugin-recalbox` |
+| Repository permissions → Contents | **Read-only** |
+| Expiration | ce que vous voulez — le jeton sera à renouveler d'autant |
+
+Rien d'autre : un jeton en lecture sur ce seul dépôt ne donne accès à rien
+qui ne soit déjà le plugin.
+
+Collez-le dans le champ **Token** de la source Github. Il peut aussi être
+posé une fois pour toutes dans **Réglages → Système → Configuration →
+Mises à jour / Github** : les sources qui n'ont pas de jeton propre
+utilisent celui-là.
 
 ## Mise en route
 
@@ -189,8 +214,13 @@ Trois branches, dans cet ordre :
 | Branche | Ce qu'elle porte |
 | --- | --- |
 | `main` | Le travail en cours. C'est ici qu'on développe. |
-| `beta` | Ce qui part chez les testeurs. Le market Jeedom la sert aux installations réglées en bêta. |
+| `beta` | Ce qui part chez les testeurs. |
 | `stable` | Ce qui part chez tout le monde. |
+
+Le dépôt est **privé** : ce qui est publié l'est pour qui a reçu un jeton
+d'accès, pas pour le tout-venant. Le jour où le plugin est proposé à
+Recalbox ou au market Jeedom, cette décision se reprend — d'ici là, `stable`
+n'est pas synonyme de public.
 
 Une version se promeut d'un cran à la fois, sans rien réécrire :
 

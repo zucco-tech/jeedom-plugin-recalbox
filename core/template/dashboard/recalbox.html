@@ -22,27 +22,16 @@
           <div class="rb-jauge"><div data-rb="jauge"></div></div>
           <span data-rb="volume"></span>
         </div>
+        <div class="rb-actions" data-rb="bloc_actions">
+          <a class="btn btn-xs btn-default" data-rb="bouton_quitter_jeu"><i class="fas fa-stop"></i> {{Quitter}}</a>
+          <a class="btn btn-xs btn-default" data-rb="bouton_redemarrer_frontend"><i class="fas fa-redo"></i> {{Frontend}}</a>
+          <a class="btn btn-xs btn-default" data-rb="bouton_lancer_kodi"><i class="fas fa-film"></i> Kodi</a>
+          <a class="btn btn-xs btn-danger" data-rb="bouton_arreter"><i class="fas fa-power-off"></i> {{Éteindre}}</a>
+        </div>
       </div>
     </div>
     <div class="rb-doux rb-repos" data-rb="bloc_message"></div>
-    <div class="rb-cases" data-rb="bloc_mesures">
-      <div class="rb-case">
-        <span class="rb-doux">{{Température}}</span><b data-rb="temperature"></b>
-        <svg class="rb-courbe" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
-          <polyline data-rb="courbe_temperature" points="#courbe_temperature#"/>
-        </svg>
-      </div>
-      <div class="rb-case">
-        <span class="rb-doux">{{Processeur}}</span><b data-rb="cpu"></b>
-        <svg class="rb-courbe" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
-          <polyline data-rb="courbe_cpu" points="#courbe_cpu#"/>
-        </svg>
-      </div>
-      <div class="rb-case rb-disque">
-        <span class="rb-doux">{{Espace libre}}</span><b data-rb="disque_libre"></b>
-        <div class="rb-jauge rb-jauge-fine"><div data-rb="jauge_disque"></div></div>
-      </div>
-    </div>
+
     <div class="rb-favoris" data-rb="bloc_favoris"></div>
     <div class="rb-ligne-info" data-rb="bloc_defis">
       <span class="rb-doux">{{Défis}}</span>
@@ -58,11 +47,23 @@
       <a class="btn btn-xs btn-default" data-rb="bouton_leds_off"><i class="far fa-lightbulb"></i></a>
       <a class="btn btn-xs btn-default" data-rb="bouton_leds_clignoter"><i class="fas fa-bolt"></i></a>
     </div>
-    <div class="rb-actions" data-rb="bloc_actions">
-      <a class="btn btn-xs btn-default" data-rb="bouton_quitter_jeu"><i class="fas fa-stop"></i> {{Quitter}}</a>
-      <a class="btn btn-xs btn-default" data-rb="bouton_redemarrer_frontend"><i class="fas fa-redo"></i> {{Frontend}}</a>
-      <a class="btn btn-xs btn-default" data-rb="bouton_lancer_kodi"><i class="fas fa-film"></i> Kodi</a>
-      <a class="btn btn-xs btn-danger" data-rb="bouton_arreter"><i class="fas fa-power-off"></i> {{Éteindre}}</a>
+    <div class="rb-pied" data-rb="bloc_mesures">
+      <span class="rb-mesure">
+        <b data-rb="temperature"></b>
+        <svg class="rb-courbe" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="#courbe_temperature#"/>
+        </svg>
+      </span>
+      <span class="rb-mesure">
+        <b data-rb="cpu"></b>
+        <svg class="rb-courbe" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="#courbe_cpu#"/>
+        </svg>
+      </span>
+      <span class="rb-mesure rb-disque">
+        <b data-rb="disque_libre"></b>
+        <span class="rb-jauge rb-jauge-fine"><span data-rb="jauge_disque"></span></span>
+      </span>
     </div>
   </div>
   <style>
@@ -74,9 +75,10 @@
     .recalbox-tuile .rb-badge.menus { background: rgba(79, 156, 232, .18); color: #4f9ce8; }
     .recalbox-tuile .rb-badge.eteinte { background: rgba(127, 127, 127, .2); opacity: .8; }
     .recalbox-tuile .rb-milieu { display: flex; gap: 10px; }
-    .recalbox-tuile .rb-jaquette { width: 68px; height: 90px; object-fit: contain; flex: none; }
+    .recalbox-tuile .rb-jaquette { width: 96px; height: 126px; object-fit: contain; flex: none;
+      border-radius: 4px; }
     .recalbox-tuile .rb-detail { flex: 1; min-width: 0; }
-    .recalbox-tuile .rb-ligne b { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .recalbox-tuile .rb-ligne b { display: block; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .recalbox-tuile .rb-doux { opacity: .7; }
     .recalbox-tuile .rb-detail > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .recalbox-tuile .rb-petit { font-size: 11px; }
@@ -84,9 +86,10 @@
     .recalbox-tuile .rb-volume { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
     .recalbox-tuile .rb-jauge { flex: 1; height: 6px; border-radius: 3px; background: rgba(127, 127, 127, .25); overflow: hidden; }
     .recalbox-tuile .rb-jauge > div { height: 100%; background: #378add; }
-    .recalbox-tuile .rb-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
-    .recalbox-tuile .rb-case { background: rgba(127, 127, 127, .12); border-radius: 4px; padding: 5px 7px; }
-    .recalbox-tuile .rb-case span { display: block; font-size: 10px; }
+    .recalbox-tuile .rb-pied { display: flex; align-items: center; gap: 14px; margin: 9px -10px 0;
+      padding: 6px 10px 0; border-top: 1px solid rgba(127, 127, 127, .25); font-size: 11px; }
+    .recalbox-tuile .rb-mesure { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
+    .recalbox-tuile .rb-mesure b { font-weight: 500; white-space: nowrap; }
     .recalbox-tuile .rb-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
     .recalbox-tuile .rb-ligne-info { display: flex; align-items: baseline; gap: 7px; margin-top: 7px;
       font-size: 11px; overflow: hidden; white-space: nowrap; }
@@ -95,11 +98,12 @@
     .recalbox-tuile .rb-cache { display: none; }
     .recalbox-tuile .rb-favoris { display: flex; gap: 5px; margin-top: 9px; }
     .recalbox-tuile .rb-favoris .fav { flex: 1; min-width: 0; cursor: pointer; }
-    .recalbox-tuile .rb-favoris .vignette { height: 38px; border-radius: 4px; background-size: cover;
-      background-position: center; background-color: rgba(127, 127, 127, .22); }
+    .recalbox-tuile .rb-favoris .vignette { height: 54px; border-radius: 4px; background-size: cover;
+      background-position: center; background-color: rgba(127, 127, 127, .22);
+      image-rendering: pixelated; }
     .recalbox-tuile .rb-favoris .fav:hover .vignette { outline: 2px solid #378add; }
-    .recalbox-tuile .rb-favoris .titre { font-size: 9.5px; opacity: .65; text-align: center;
-      margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .recalbox-tuile .rb-favoris .titre { font-size: 10px; opacity: .8; text-align: center;
+      margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .recalbox-tuile .rb-corps { position: relative; }
     .recalbox-tuile .rb-fond { position: absolute; inset: 0; z-index: 0; opacity: .1;
       background-size: cover; background-position: center; filter: blur(6px) saturate(1.4);
@@ -109,12 +113,13 @@
     .recalbox-tuile .rb-fond::after { content: ""; position: absolute; inset: 0;
       background: linear-gradient(180deg, rgba(0,0,0,.25), rgba(0,0,0,.6)); }
     .recalbox-tuile .rb-corps > *:not(.rb-fond) { position: relative; z-index: 1; }
-    .recalbox-tuile .rb-case { position: relative; overflow: hidden; }
-    .recalbox-tuile .rb-courbe { display: block; width: 100%; height: 16px; margin-top: 3px; }
+
+    .recalbox-tuile .rb-courbe { display: block; flex: 1; min-width: 26px; height: 13px; opacity: .85; }
     .recalbox-tuile .rb-courbe polyline { fill: none; stroke: #378add; stroke-width: 1.6;
       stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-    .recalbox-tuile .rb-case:nth-child(2) .rb-courbe polyline { stroke: #57ab7d; }
-    .recalbox-tuile .rb-jauge-fine { height: 4px; margin-top: 7px; }
+    .recalbox-tuile .rb-mesure:nth-child(2) .rb-courbe polyline { stroke: #57ab7d; }
+    .recalbox-tuile .rb-jauge-fine { display: block; flex: 1; min-width: 26px; height: 4px; }
+    .recalbox-tuile .rb-jauge-fine > span { display: block; height: 100%; border-radius: 3px; }
     .recalbox-tuile .rb-jauge-fine > div { background: #e6a63f; }
   </style>
   <script>
@@ -192,7 +197,7 @@
         $.each(['temperature', 'cpu', 'disque_libre'], function (i, nom) {
           var valeur = v[nom];
           var presente = enLigne && valeur !== '' && valeur !== undefined;
-          el(nom).closest('.rb-case').toggleClass('rb-cache', !presente);
+          el(nom).closest('.rb-mesure').toggleClass('rb-cache', !presente);
           if (presente) {
             mesures++;
             el(nom).text(valeur + ' ' + (v['u_' + nom] || ''));

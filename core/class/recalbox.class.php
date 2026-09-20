@@ -1103,7 +1103,7 @@ class recalbox extends eqLogic
                 }
             }
             if (count((array) $this->getConfiguration('favoris', array())) > 0) {
-                $hauteur += 58;
+                $hauteur += 76;
             }
             $this->setDisplay('width', '320px');
             $this->setDisplay('height', $hauteur . 'px');
@@ -1311,13 +1311,13 @@ class recalbox extends eqLogic
     // Les jeux favoris
     // ----------------------------------------------------------------
 
-    const FAVORIS_MAX = 6;
+    const FAVORIS_MAX = 4;
 
     /**
      * Ajoute ou retire un jeu des favoris de la console, et renvoie la liste.
      *
-     * Ce sont eux qui garnissent le bas de la tuile : six vignettes, un clic
-     * pour lancer. Au-delà, la tuile n'aurait plus de place.
+     * Ce sont eux qui garnissent le bas de la tuile : quatre vignettes, un
+     * clic pour lancer. Au-delà, elles deviendraient des timbres-poste.
      */
     public static function favoris($_id, $_jeu, $_sens = 'ajouter')
     {

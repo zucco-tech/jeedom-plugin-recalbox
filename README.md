@@ -222,23 +222,22 @@ console : le plugin se contentera de ses relevés.
 
 ## Publication
 
-Trois branches, dans cet ordre :
+Deux branches, dans cet ordre :
 
 | Branche | Ce qu'elle porte |
 | --- | --- |
-| `main` | Le travail en cours. C'est ici qu'on développe. |
-| `beta` | Ce qui part chez les testeurs. |
-| `stable` | Ce qui part chez tout le monde. |
+| `beta` | Tout y arrive. C'est ici qu'on développe, et c'est ce qu'on installe pour éprouver une version. |
+| `stable` | La version de tous les jours. |
 
 Le dépôt est **privé** : ce qui est publié l'est pour qui a reçu un jeton
 d'accès, pas pour le tout-venant. Le jour où le plugin est proposé à
 Recalbox ou au market Jeedom, cette décision se reprend — d'ici là, `stable`
 n'est pas synonyme de public.
 
-Une version se promeut d'un cran à la fois, sans rien réécrire :
+Une version passe de l'une à l'autre sans rien réécrire, et dans ce sens-là
+seulement :
 
 ```bash
-git checkout beta && git merge --ff-only main && git push origin beta
 # après un essai concluant en bêta, et seulement avec un accord explicite
 git checkout stable && git merge --ff-only beta && git push origin stable
 ```
@@ -254,8 +253,8 @@ changé, ce qu'il faut regarder, ce qui doit se produire. Le document
 fonctionner sur une borne réelle, et de ce qui ne l'a pas encore été.
 
 Le numéro de version de `plugin_info/info.json` et l'entrée de
-`docs/*/changelog.md` sont mis à jour sur `main` avant la promotion vers
-`beta`, jamais après.
+`docs/*/changelog.md` sont mis à jour sur `beta` avant la promotion vers
+`stable`, jamais après.
 
 Le `changelog.md` de la racine est celui que le Market Jeedom vient lire. Il
 se fabrique à partir de `docs/fr_FR/changelog.md`, qui fait foi :

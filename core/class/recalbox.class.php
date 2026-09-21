@@ -32,7 +32,10 @@ class recalbox extends eqLogic
        en base dès lors qu'elle est déclarée ici. */
     public static $_encryptConfigKey = array('racle');
 
-    const PORT_DEFAUT = 55830;
+    /* Les plugins de la maison se suivent de dix en dix — 55810, 55820,
+       55830 — et deux démons ne peuvent pas écouter sur le même port. 55830
+       était celui d'Anycubic, déjà en service : Recalbox a pris le suivant. */
+    const PORT_DEFAUT = 55840;
     const INTERVALLE_DEFAUT = 10;
 
     /* Les groupes de commandes.

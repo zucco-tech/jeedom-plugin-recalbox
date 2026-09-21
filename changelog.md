@@ -7,6 +7,12 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.2.2
+
+- Le port d'ordres du démon passe de 55830 à 55840 : le premier était déjà
+  celui du plugin Anycubic, et les deux démons ne pouvaient pas tourner
+  ensemble. Une installation qui a réglé son port à la main le garde.
+
 ## 1.2.1
 
 - Correction : une installation neuve recevait paramiko 2.9.0, qui ne

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+- The daemon's command port moves from 55830 to 55840: the former was
+  already the Anycubic plugin's, and both daemons could not run together.
+  An install that set its port by hand keeps it.
+
 ## 1.2.1
 
 - Fix: a fresh install received paramiko 2.9.0, which no longer imports

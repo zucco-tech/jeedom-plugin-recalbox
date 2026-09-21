@@ -16,7 +16,7 @@ if (!isConnect('admin')) {
             <sup><i class="fas fa-question-circle tooltips" title="{{Sur 127.0.0.1 seulement. À changer uniquement si ce port est déjà pris.}}"></i></sup>
           </label>
           <div class="col-sm-3">
-            <input class="configKey form-control" data-l1key="socketport" placeholder="55830"/>
+            <input class="configKey form-control" data-l1key="socketport" placeholder="55840"/>
           </div>
         </div>
       </fieldset>

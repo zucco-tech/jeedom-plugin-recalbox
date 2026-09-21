@@ -8,7 +8,8 @@ Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
 *La tuile d'une borne d'arcade sur le dashboard : le jeu sélectionné et sa
 boîte, le volume, la musique des menus, le challenge Recalbox en cours et son
 podium, les défis, la carte détectée, les touches à leurs couleurs réelles, et
-les mesures en pied.*
+les mesures en pied. Tout y est relevé sur une borne réelle, sauf les
+pseudonymes du podium et le compte RetroAchievements, inventés.*
 
 - **Ce qui se passe sur la console** : le système et le jeu en cours, sa
   boîte, son genre, son éditeur, l'émulateur, la musique des menus, l'état du
@@ -29,14 +30,33 @@ les mesures en pied.*
 
 # Prérequis
 
-- Une Recalbox 9.x. Les versions 8.x fonctionnent également ; les différences
-  portent sur des commandes système dont le plugin a des replis.
+- **Jeedom 4.4** ou plus récent, en PHP 8.2 ou plus.
 - **Le SSH activé sur la console** : menu `RÉGLAGES RÉSEAU` d'EmulationStation.
 - Le mot de passe du compte `root` de la console : `recalboxroot` par défaut,
   ou celui affiché dans ce même menu si vous l'avez changé.
+- **Recommandé** : que le bus d'événements de la console (port 1883) réponde
+  depuis Jeedom. C'est le cas des Recalbox récentes ; sinon le plugin pose
+  sur la console un petit relais, qu'il retire dès qu'il peut s'en passer.
 
-Les dépendances (Python et paramiko) sont installées par Jeedom depuis la page
-du plugin.
+Rien d'autre n'est nécessaire : ni partage Samba — le plugin lit les
+jaquettes lui-même, par SSH —, ni API web de la console, ni accès à
+Internet, sauf pour les défis RetroAchievements.
+
+Les dépendances (Python 3 et paramiko 2.9 ou plus récent) sont installées par
+Jeedom, dans un environnement propre au plugin, depuis sa page.
+
+## Compatibilité
+
+| | |
+| --- | --- |
+| Éprouvé | Recalbox **11.0**, sur **Raspberry Pi 5**, carte All-in-One |
+| Devrait fonctionner, non vérifié | Recalbox 9.x et 10.x, autres machines |
+| Non vérifié, avec des replis | Recalbox 8.x |
+
+Tout ne dépend pas que de la version : les LEDs demandent une carte
+All-in-One, les challenges une version qui les gère, l'alimentation est une
+lecture propre au Raspberry Pi, et le réveil par le réseau une machine qui
+le permet — ce que **n'est pas un Raspberry Pi**.
 
 # Configuration du plugin
 
@@ -92,8 +112,12 @@ au besoin :
 - **Réveil par le réseau** : l'adresse matérielle de la console. Renseignée,
   elle fait apparaître la commande **Allumer**, qui envoie un paquet magique
   sur le réseau — une console éteinte n'a plus d'adresse IP, c'est sa carte
-  réseau qui répond. Un Raspberry Pi ne sait pas se réveiller ainsi ; une
-  machine x86 le sait souvent, si son BIOS l'autorise.
+  réseau qui répond. Elle se lit sur la console même, en SSH :
+  `cat /sys/class/net/eth0/address`.
+
+  **Un Raspberry Pi ne sait pas se réveiller ainsi** : éteint, il coupe sa
+  carte réseau. Sur un Pi, laissez ce champ vide — la commande n'y servirait
+  à rien. Une machine x86 le sait souvent, si son BIOS l'autorise.
 - **Dossier des jeux** : pour une borne qui range ses ROMs ailleurs, sur un
   disque externe ou un partage.
 
@@ -121,60 +145,163 @@ les fait réapparaître telles quelles.
 
 # Les commandes
 
-## Informations
+Toutes les commandes du plugin, par groupe. La dernière colonne dit ce qu'on
+sait de chacune : **vue fonctionner sur une borne réelle**, seulement contre
+une imitation, pas encore essayée, ou demandant un matériel que la borne
+d'essai n'a pas. Le détail est dans [le document d'essais](../essais.md).
 
-| Commande | Ce qu'elle dit |
-| --- | --- |
-| En ligne | La console répond en SSH |
-| État | Menus, En jeu, Démonstration, Veille, Kodi, Frontend arrêté, Hors ligne |
-| Jeu en cours | Binaire, pratique pour un scénario |
-| Jeu, Système, Émulateur, Core, Chemin du jeu | Ce qui est lancé ou sélectionné |
-| Jaquette | La boîte du jeu, affichée sur le dashboard |
-| Développeur, Éditeur, Genre, Région, Nombre de joueurs, Favori | Ce que le frontend dit du jeu |
-| Jeu de la partie | Le jeu auquel on joue **vraiment**, figé sur la dernière partie. « Jeu » suit la sélection, qui défile toute seule dans les menus |
-| Description du jeu | Le synopsis, lu dans le gamelist au début de la partie ; il s'affiche au survol de la boîte sur la tuile |
-| Clip du jeu | Le chemin de la vidéo d'aperçu sur la console ; le plugin ne la rapatrie pas |
-| Dernière capture d'écran | Le chemin de la dernière capture, dans `/recalbox/share/screenshots` |
-| Dernier événement | Le dernier événement du frontend (`rungame`, `endgame`, `sleep`…) |
-| Durée de la partie | Mesurée entre le début et la fin, historisée : Jeedom en fait des statistiques |
-| Frontend actif | EmulationStation tourne |
-| Température, Charge CPU, Mémoire utilisée | L'état de la machine |
-| Espace libre, Disque utilisé | Sur le partage `/recalbox/share` |
-| Temps de fonctionnement, Version Recalbox, Nom réseau, Adresse IP | |
-| Volume, Musique du menu, Volume de la musique | Tels que Recalbox les a enregistrés |
-| Musique en cours | Le morceau joué dans les menus, titre et artiste |
-| Carte | La carte de la borne, reconnue à ce qu'elle expose : All-in-One, RGB Dual, JAMMA, JVS |
-| LEDs pilotables, Manettes branchées, Détail des manettes, Machine | Ce que la borne a sous le capot |
-| Alimentation | Ce que le Raspberry Pi dit de son courant : la panne la plus courante d'une borne |
-| Challenge en cours, Jeu du challenge | Ce que Recalbox propose en ce moment |
-| Temps restant du challenge | « 6 heures », « 3 jours », « terminé » |
-| Rang au challenge, Score au challenge, GGs du challenge | Où nous en sommes, historisés |
-| Joueurs classés, Résumé du challenge, Tête du classement | Cent joueurs au classement, les cinq premiers |
-| Batterie des manettes, Détail des batteries | Le niveau des manettes sans fil ; le plus bas, et le détail. Vide s'il n'y en a pas |
-| Réseau, Branche de mise à jour | Ethernet gigabit, Wi-Fi et son SSID ; stable, beta ou alpha |
-| Systèmes installés, Jeux dans la ludothèque | Comptés une fois par heure |
-| Patron | La saveur de la clé de soutien, sans la clé elle-même |
-| Luminosité | Groupe « écran piloté » |
+Décocher un groupe **masque** ses commandes sans les supprimer : leur
+historique et les scénarios qui s'en servent restent intacts.
 
-## Actions
+<!-- commandes:debut -->
 
-| Commande | Ce qu'elle fait |
-| --- | --- |
-| Rafraîchir | Force un relevé immédiat |
-| Éteindre / Redémarrer | Arrête l'émulateur en cours, puis coupe ou redémarre |
-| Allumer | Réveille la console par le réseau, si son adresse matérielle est renseignée |
-| Quitter le jeu | Ferme l'émulateur et revient aux menus |
-| Redémarrer le frontend | Relance EmulationStation |
-| Lancer Kodi | Si Kodi est installé sur la console |
-| Régler le volume | Curseur 0–100, appliqué tout de suite et conservé |
-| Lancer un jeu | Titre = le système, message = le chemin du jeu |
-| Lancer un jeu au hasard | Message vide : sur toute la ludothèque. Message = un système : dedans |
-| Commande SSH | Une commande shell de votre choix, dans le message |
-| Allumer / Éteindre l'écran, Régler la luminosité | Groupe « écran piloté » |
-| Allumer / Éteindre les LEDs, Régler leur luminosité | Groupe « LEDs de la borne » |
-| Couleur des LEDs | Une couleur unie, en `#FF0000` ou en `255 0 0`, dans le message |
-| Couleurs d'une console | Le nom d'un système dans le message : les boutons reprennent ses couleurs |
-| Faire clignoter les LEDs | Trois clignotements, puis les LEDs reprennent leur état |
+### Toujours présentes
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| En ligne | info, binaire | La console répond en SSH | oui |
+| État | info, texte | Menus, En jeu, Démonstration, Veille, Kodi, Frontend arrêté, Hors ligne | oui |
+| Rafraîchir | action, bouton | Force un relevé immédiat | pas encore |
+
+### Jeu en cours
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Jeu en cours | info, binaire | Binaire : une partie tourne. La valeur stable pour un scénario | oui |
+| Jeu | info, texte | Le jeu sélectionné — il suit les clips que le frontend fait défiler | oui |
+| Système | info, texte | Le nom du système | oui |
+| Identifiant système | info, texte | Son identifiant : `snes`, `fbneo`… | oui |
+| Émulateur | info, texte | L'émulateur | oui |
+| Core | info, texte | Le core libretro | oui |
+| Chemin du jeu | info, texte | Le chemin du jeu sur la console | oui |
+| Jaquette | info, texte | La boîte du jeu, affichée sur la tuile | oui |
+| Développeur du jeu | info, texte | Qui a développé le jeu | oui |
+| Éditeur du jeu | info, texte | Qui l'a édité | oui |
+| Genre du jeu | info, texte | Son genre, débarrassé des redites | oui |
+| Région du jeu | info, texte | Ses régions | oui |
+| Nombre de joueurs | info, nombre | Combien de joueurs | oui |
+| Jeu en favori | info, binaire | Binaire : le jeu est en favori | oui |
+| Jeu de la partie | info, texte | Le jeu auquel on joue **vraiment**, figé sur la dernière partie | oui |
+| Description du jeu | info, texte | Le synopsis, lu dans le gamelist au début de la partie | oui |
+| Clip du jeu | info, texte | Le chemin du clip d'aperçu — le plugin ne le rapatrie pas | oui |
+| Dernière capture d'écran | info, texte | Le chemin de la dernière capture d'écran | oui |
+| Dernier événement | info, texte | Le dernier événement du frontend : `rungame`, `endgame`… | oui |
+| Durée de la partie | info, nombre | La durée de la dernière partie, en minutes, historisée | sur une imitation |
+| Frontend actif | info, binaire | Binaire : EmulationStation tourne | oui |
+| Quitter le jeu | action, bouton | Ferme le jeu en cours | pas encore |
+| Lancer un jeu | action, message | Titre = le système, message = le chemin du jeu | sur une imitation |
+| Lancer un jeu au hasard | action, message | Message vide : toute la ludothèque ; message = un système : dedans | sur une imitation |
+
+### Mesures système
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Température | info, nombre | Température du processeur | oui |
+| Charge CPU | info, nombre | Charge du processeur | oui |
+| Mémoire utilisée | info, nombre | Mémoire utilisée | oui |
+| Espace libre | info, nombre | Espace libre sur le partage | oui |
+| Disque utilisé | info, nombre | Part du partage occupée | oui |
+| Temps de fonctionnement | info, nombre | Depuis quand la console tourne | oui |
+| Version Recalbox | info, texte | La version de Recalbox | oui |
+| Nom réseau | info, texte | Le nom réseau de la console | oui |
+| Adresse IP | info, texte | L'adresse de la console | oui |
+
+### Contrôle
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Volume | info, nombre | Le volume général | oui |
+| Musique du menu | info, binaire | Binaire : la musique des menus est activée | oui |
+| Volume de la musique | info, nombre | Le volume de la musique des menus | oui |
+| Musique en cours | info, texte | Le morceau joué dans les menus, titre et artiste | oui |
+| Éteindre | action, bouton | Éteint la console proprement | pas encore |
+| Redémarrer | action, bouton | Redémarre la console | pas encore |
+| Allumer | action, bouton | Réveil par le réseau. N'existe que si l'adresse MAC est renseignée | matériel absent |
+| Redémarrer le frontend | action, bouton | Relance EmulationStation | pas encore |
+| Régler le volume | action, curseur | Règle le volume général | sur une imitation |
+
+### Matériel de la borne
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Carte | info, texte | La carte reconnue : All-in-One, RGB Dual, JAMMA, JVS | oui |
+| LEDs pilotables | info, nombre | Combien de LEDs le plugin peut piloter | oui |
+| Manettes branchées | info, nombre | Combien de manettes sont branchées | oui |
+| Détail des manettes | info, texte | Leurs noms | oui |
+| Batterie des manettes | info, nombre | Le niveau le plus bas des manettes sans fil ; vide s’il n’y en a pas | matériel absent |
+| Détail des batteries | info, texte | Chaque manette sans fil et son niveau | matériel absent |
+| Alimentation | info, texte | Ce que le Raspberry Pi dit de son courant | oui |
+| Réseau | info, texte | Ethernet gigabit, Wi-Fi et son SSID… | oui |
+| Branche de mise à jour | info, texte | La branche de mise à jour de Recalbox | oui |
+| Systèmes installés | info, nombre | Systèmes installés, comptés une fois par heure | oui |
+| Jeux dans la ludothèque | info, nombre | Jeux de la ludothèque, comptés une fois par heure | oui |
+| Machine | info, texte | La machine | oui |
+| Patron | info, texte | Le niveau de soutien Patreon, sans la clé | oui |
+
+### LEDs de la borne
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Luminosité des LEDs | info, nombre | La luminosité des boutons | oui |
+| Couleurs des touches | info, texte | Les couleurs réelles de chaque touche, pour la tuile | oui |
+| Allumer les LEDs | action, bouton | Allume les boutons | pas encore |
+| Éteindre les LEDs | action, bouton | Éteint les boutons | pas encore |
+| Régler la luminosité des LEDs | action, curseur | Règle leur luminosité | pas encore |
+| Couleur des LEDs | action, message | Une couleur unie : `#RRGGBB` ou `255 0 0` | pas encore |
+| Couleurs d'une console | action, message | Rend au panneau les couleurs du système — à lancer après un essai | pas encore |
+| Faire clignoter les LEDs | action, bouton | Fait clignoter les boutons | pas encore |
+
+### Défis RetroAchievements
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Joueur RetroAchievements | info, texte | Le compte RetroAchievements de la console | oui |
+| Défis activés | info, binaire | Binaire : les défis sont activés | oui |
+| Mode hardcore | info, binaire | Binaire : mode hardcore | oui |
+| Points de défis | info, nombre | Les points du compte | oui |
+| Classement | info, nombre | Son classement | oui |
+| Défis du jour | info, nombre | Les succès obtenus aujourd’hui | oui |
+| Dernier défi | info, texte | Le dernier succès obtenu | oui |
+| Défis du jeu | info, nombre | La progression sur le jeu en cours | oui |
+| En train de | info, texte | Ce que RetroAchievements dit de la partie | oui |
+| Relire les défis | action, bouton | Relit le compte sur RetroAchievements | oui |
+
+### Challenges Recalbox
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Challenge en cours | info, texte | Le challenge Recalbox qui court | oui |
+| Jeu du challenge | info, texte | Son jeu | oui |
+| Temps restant du challenge | info, texte | Le temps qu’il reste | oui |
+| Rang au challenge | info, nombre | Votre rang, historisé | oui |
+| Score au challenge | info, nombre | Votre score, historisé | oui |
+| GGs du challenge | info, nombre | Vos GGs | oui |
+| Joueurs classés | info, nombre | Combien de joueurs classés | oui |
+| Résumé du challenge | info, texte | « Pas encore joué », ou votre place | oui |
+| Tête du classement | info, texte | Les cinq premiers, pour le podium de la tuile | oui |
+
+### Kodi
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Lancer Kodi | action, bouton | Lance Kodi | matériel absent |
+
+### Écran piloté
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Luminosité | info, nombre | La luminosité de l'écran, s'il est piloté | matériel absent |
+| Allumer l'écran | action, bouton | Allume l'écran | matériel absent |
+| Éteindre l'écran | action, bouton | Éteint l'écran | matériel absent |
+| Régler la luminosité | action, curseur | Règle la luminosité de l'écran | matériel absent |
+
+### Commande SSH
+
+| Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
+| --- | --- | --- | --- |
+| Commande SSH | action, message | Exécute sur la console le texte passé en message | sur une imitation |
+
+<!-- commandes:fin -->
 
 # Lancer un jeu depuis un scénario
 
@@ -382,15 +509,16 @@ depuis GitHub.
 ## Pas encore essayé sur une borne
 
 Toutes les actions qui agissent : lancer un jeu ou un jeu au hasard, quitter
-le jeu, relancer le frontend, éteindre, redémarrer, réveiller par le réseau,
-régler le volume, piloter les LEDs. Certaines sont éprouvées de bout en bout
+le jeu, relancer le frontend, éteindre, redémarrer, régler le volume,
+piloter les LEDs. Certaines sont éprouvées de bout en bout
 contre une fausse console dans Docker — lancement de jeu, volume, commande
 SSH, relais d'événements —, ce qui vérifie le code mais pas le
 comportement d'une vraie borne.
 
-S'y ajoutent trois cas qui demandent un matériel que la borne d'essai n'a
+S'y ajoutent quatre cas qui demandent un matériel que la borne d'essai n'a
 pas : **le niveau de batterie des manettes** (borne entièrement filaire),
-**Kodi** (désactivé) et **le pilotage de l'écran** (pas de rétroéclairage).
+**Kodi** (désactivé), **le pilotage de l'écran** (pas de rétroéclairage) et
+**le réveil par le réseau**, qu'un Raspberry Pi ne permet pas.
 
 La liste complète, et une séance d'essai de dix minutes pour lever ces
 points, sont dans [le document d'essais](../essais.md).

@@ -9,7 +9,8 @@ local network.
 *An arcade cabinet's tile on the dashboard: the selected game and its box
 art, volume, menu music, the running Recalbox challenge and its podium,
 achievements, the detected board, the buttons in their real colours, and the
-measurements at the foot.*
+measurements at the foot. Everything is read from a real cabinet, except the
+podium's usernames and the RetroAchievements account, which are made up.*
 
 - **What happens on the console**: the current system and game, its box art,
   genre, publisher, the emulator, the menu music, the frontend state, sleep —
@@ -30,14 +31,33 @@ measurements at the foot.*
 
 # Requirements
 
-- A Recalbox 9.x. Version 8.x works as well; the differences are in a few
-  system commands the plugin has fallbacks for.
+- **Jeedom 4.4** or newer, on PHP 8.2 or newer.
 - **SSH enabled on the console**: `NETWORK SETTINGS` menu in EmulationStation.
-- The password of the console's `root` account: `recalboxroot` by default, or
-  the one shown in that same menu if you changed it.
+- The password of the console's `root` account: `recalboxroot` by default,
+  or the one shown in that same menu if you changed it.
+- **Recommended**: the console's event bus (port 1883) answering from Jeedom.
+  Recent Recalbox versions do; otherwise the plugin places a small relay on
+  the console, and removes it as soon as it can do without.
 
-Dependencies (Python and paramiko) are installed by Jeedom from the plugin
-page.
+Nothing else is needed: no Samba share — the plugin reads box art itself,
+over SSH —, no web API on the console, no Internet access, except for
+RetroAchievements.
+
+Dependencies (Python 3 and paramiko 2.9 or newer) are installed by Jeedom,
+in an environment of the plugin's own, from its page.
+
+## Compatibility
+
+| | |
+| --- | --- |
+| Tested | Recalbox **11.0**, on a **Raspberry Pi 5**, All-in-One board |
+| Should work, not verified | Recalbox 9.x and 10.x, other machines |
+| Not verified, with fallbacks | Recalbox 8.x |
+
+Not everything depends on the version: the LEDs need an All-in-One board,
+challenges a version that supports them, power supply is a Raspberry Pi
+reading, and wake on LAN a machine that allows it — which **a Raspberry Pi
+does not**.
 
 # Plugin configuration
 
@@ -85,11 +105,15 @@ private key, and the command groups. Three more join them when needed:
 - **Poll when idle**: when no game is running, the console has nothing urgent
   to say. Polling every 30 s at rest and every 10 s in game asks less of it
   without losing sight of anything.
-- **Wake on network**: the console's hardware address. Once filled in, it
-  brings up the **Turn on** command, which sends a magic packet over the
-  network — a console that is off no longer has an IP address, its network
-  card answers instead. A Raspberry Pi cannot wake up this way; an x86 machine
-  often can, if its BIOS allows it.
+- **Wake on network**: the console's hardware address. Once set, it brings
+  up the **Turn on** command, which sends a magic packet over the network — a
+  console that is off has no IP address left, its network card answers. It
+  can be read on the console itself, over SSH:
+  `cat /sys/class/net/eth0/address`.
+
+  **A Raspberry Pi cannot be woken this way**: once off, it cuts its network
+  card. On a Pi, leave this field empty — the command would do nothing
+  there. An x86 machine often can, if its BIOS allows it.
 - **Games folder**: for a cabinet that keeps its ROMs elsewhere, on an
   external drive or a network share.
 
@@ -116,59 +140,163 @@ view unchanged.
 
 # Commands
 
-## Information
+Every command of the plugin, by group. The last column says what is known
+about each: **seen working on a real cabinet**, only against a fake
+console, not tried yet, or needing hardware the test cabinet lacks. The
+details are in [the testing document](../essais.md).
 
-| Command | What it says |
-| --- | --- |
-| Online | The console answers over SSH |
-| State | Menus, Playing, Demo, Sleep, Kodi, Frontend stopped, Offline |
-| Game running | Binary, handy in a scenario |
-| Game, System, Emulator, Core, Game path | What is running or selected |
-| Box art | The game's box, shown on the dashboard |
-| Developer, Publisher, Genre, Region, Number of players, Favourite | What the frontend says about the game |
-| Game being played | The game actually **played**, frozen on the last session. "Game" follows the selection, which scrolls by itself in the menus |
-| Game description | The synopsis, read from the gamelist when the session starts; it shows on hover over the box art |
-| Game clip | The path of the preview video on the console; the plugin does not fetch it |
-| Latest screenshot | The path of the latest screenshot, in `/recalbox/share/screenshots` |
-| Last event | The frontend's last event (`rungame`, `endgame`, `sleep`…) |
-| Game length | Measured between start and end, logged: Jeedom turns it into statistics |
-| Frontend running | EmulationStation is up |
-| Temperature, CPU load, Memory used | The state of the machine |
-| Free space, Disk used | On the `/recalbox/share` share |
-| Uptime, Recalbox version, Network name, IP address | |
-| Volume, Menu music, Music volume | As Recalbox recorded them |
-| Music playing | The track playing in the menus, title and artist |
-| Board | The cabinet's board, recognised by what it exposes: All-in-One, RGB Dual, JAMMA, JVS |
-| Driveable LEDs, Gamepads plugged, Gamepad details, Machine | What the cabinet holds |
-| Power supply | What the Raspberry Pi says about its current: a cabinet's most common failure |
-| Current challenge, Challenge game | What Recalbox is running right now |
-| Time left on the challenge | "6 hours", "3 days", "over" |
-| Challenge rank, Challenge score, Challenge GGs | Where we stand, logged |
-| Ranked players, Challenge summary, Top of the leaderboard | A hundred players ranked, the first five |
-| Gamepad battery, Battery details | Wireless gamepads' levels; the lowest one, and the detail. Empty when there are none |
-| Network, Update branch | Gigabit Ethernet, Wi-Fi and its SSID; stable, beta or alpha |
-| Systems installed, Games in the library | Counted once an hour |
-| Patron | The flavour of the support key, without the key itself |
-| Brightness | « Driven screen » group |
+Unticking a group **hides** its commands without deleting them: their
+history and the scenarios that use them stay intact.
 
-## Actions
+<!-- commandes:debut -->
 
-| Command | What it does |
-| --- | --- |
-| Refresh | Forces an immediate poll |
-| Shut down / Reboot | Stops the running emulator, then powers off or reboots |
-| Turn on | Wakes the console over the network, if its hardware address is set |
-| Quit the game | Closes the emulator and goes back to the menus |
-| Restart the frontend | Restarts EmulationStation |
-| Launch Kodi | If Kodi is installed on the console |
-| Set the volume | 0–100 slider, applied at once and kept |
-| Launch a game | Title = the system, message = the game path |
-| SSH command | A shell command of your choice, in the message |
-| Turn the screen on / off, Set the brightness | « Driven screen » group |
-| Turn the LEDs on / off, Set their brightness | « Cabinet LEDs » group |
-| LED colour | A plain colour, as `#FF0000` or `255 0 0`, in the message |
-| A console's colours | A system name in the message: the buttons take its colours |
-| Blink the LEDs | Three blinks, then the LEDs go back to how they were |
+### Always present
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| Online | info, binary | The console answers over SSH | yes |
+| State | info, text | Menus, Playing, Demo, Sleeping, Kodi, Frontend stopped, Offline | yes |
+| Refresh | action, button | Forces an immediate poll | not yet |
+
+### Current game
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| Current game | info, binary | Binary: a game is running. The stable value for a scenario | yes |
+| Game | info, text | The selected game — it follows the clips the frontend scrolls through | yes |
+| System | info, text | The system name | yes |
+| System id | info, text | Its id: `snes`, `fbneo`… | yes |
+| Emulator | info, text | The emulator | yes |
+| Core | info, text | The libretro core | yes |
+| Game path | info, text | The game's path on the console | yes |
+| Box art | info, text | The game's box art, shown on the tile | yes |
+| Game developer | info, text | Who developed the game | yes |
+| Game publisher | info, text | Who published it | yes |
+| Game genre | info, text | Its genre, without repeats | yes |
+| Game region | info, text | Its regions | yes |
+| Number of players | info, number | How many players | yes |
+| Favourite game | info, binary | Binary: the game is a favourite | yes |
+| Game being played | info, text | The game actually **played**, frozen on the last session | yes |
+| Game description | info, text | The synopsis, read from the gamelist when the session starts | yes |
+| Game clip | info, text | The preview clip's path — the plugin does not fetch it | yes |
+| Latest screenshot | info, text | The latest screenshot's path | yes |
+| Last event | info, text | The frontend's last event: `rungame`, `endgame`… | yes |
+| Game length | info, number | The last session's length, in minutes, logged | on a fake console |
+| Frontend running | info, binary | Binary: EmulationStation is running | yes |
+| Quit the game | action, button | Closes the running game | not yet |
+| Launch a game | action, message | Title = the system, message = the game's path | on a fake console |
+| Launch a random game | action, message | Empty message: the whole library; message = a system: within it | on a fake console |
+
+### System measurements
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| Temperature | info, number | CPU temperature | yes |
+| CPU load | info, number | CPU load | yes |
+| Memory used | info, number | Memory used | yes |
+| Free space | info, number | Free space on the share | yes |
+| Disk used | info, number | Share of the disk in use | yes |
+| Uptime | info, number | How long the console has been up | yes |
+| Recalbox version | info, text | The Recalbox version | yes |
+| Network name | info, text | The console's network name | yes |
+| IP address | info, text | The console's address | yes |
+
+### Control
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| Volume | info, number | The main volume | yes |
+| Menu music | info, binary | Binary: menu music is on | yes |
+| Music volume | info, number | The menu music volume | yes |
+| Music playing | info, text | The track playing in the menus, title and artist | yes |
+| Shut down | action, button | Shuts the console down cleanly | not yet |
+| Reboot | action, button | Reboots the console | not yet |
+| Turn on | action, button | Wake on LAN. Only exists when the MAC address is set | hardware missing |
+| Restart the frontend | action, button | Restarts EmulationStation | not yet |
+| Set the volume | action, slider | Sets the main volume | on a fake console |
+
+### Cabinet hardware
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| Board | info, text | The detected board: All-in-One, RGB Dual, JAMMA, JVS | yes |
+| Driveable LEDs | info, number | How many LEDs the plugin can drive | yes |
+| Gamepads plugged | info, number | How many gamepads are plugged in | yes |
+| Gamepad details | info, text | Their names | yes |
+| Gamepad battery | info, number | The lowest wireless gamepad level; empty when there are none | hardware missing |
+| Battery details | info, text | Each wireless gamepad and its level | hardware missing |
+| Power supply | info, text | What the Pi says about its power | yes |
+| Network | info, text | Gigabit Ethernet, Wi-Fi and its SSID… | yes |
+| Update branch | info, text | Recalbox's update branch | yes |
+| Systems installed | info, number | Systems installed, counted hourly | yes |
+| Games in the library | info, number | Games in the library, counted hourly | yes |
+| Machine | info, text | The machine | yes |
+| Patron | info, text | The Patreon tier, without the key | yes |
+
+### Cabinet LEDs
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| LED brightness | info, number | Button brightness | yes |
+| Key colours | info, text | The real colour of each key, for the tile | yes |
+| Turn the LEDs on | action, button | Turns the buttons on | not yet |
+| Turn the LEDs off | action, button | Turns the buttons off | not yet |
+| Set the LED brightness | action, slider | Sets their brightness | not yet |
+| LED colour | action, message | A single colour: `#RRGGBB` or `255 0 0` | not yet |
+| A console's colours | action, message | Gives the panel back its system colours — run it after a test | not yet |
+| Blink the LEDs | action, button | Makes the buttons blink | not yet |
+
+### RetroAchievements challenges
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| RetroAchievements player | info, text | The console's RetroAchievements account | yes |
+| Challenges enabled | info, binary | Binary: achievements are enabled | yes |
+| Hardcore mode | info, binary | Binary: hardcore mode | yes |
+| Challenge points | info, number | The account's points | yes |
+| Ranking | info, number | Its ranking | yes |
+| Today's challenges | info, number | Achievements unlocked today | yes |
+| Last challenge | info, text | The latest achievement | yes |
+| Game's challenges | info, number | Progress on the current game | yes |
+| Currently | info, text | What RetroAchievements says about the session | yes |
+| Read the challenges again | action, button | Reads the account from RetroAchievements again | yes |
+
+### Recalbox challenges
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| Current challenge | info, text | The running Recalbox challenge | yes |
+| Challenge game | info, text | Its game | yes |
+| Time left on the challenge | info, text | The time left | yes |
+| Challenge rank | info, number | Your rank, logged | yes |
+| Challenge score | info, number | Your score, logged | yes |
+| Challenge GGs | info, number | Your GGs | yes |
+| Ranked players | info, number | How many players are ranked | yes |
+| Challenge summary | info, text | "Not played yet", or your place | yes |
+| Top of the leaderboard | info, text | The top five, for the podium on the tile | yes |
+
+### Kodi
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| Launch Kodi | action, button | Launches Kodi | hardware missing |
+
+### Driven screen
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| Brightness | info, number | Screen brightness, if driven | hardware missing |
+| Turn the screen on | action, button | Turns the screen on | hardware missing |
+| Turn the screen off | action, button | Turns the screen off | hardware missing |
+| Set the brightness | action, slider | Sets the screen brightness | hardware missing |
+
+### SSH command
+
+| Command | Type | What it says, or does | Tested on a cabinet |
+| --- | --- | --- | --- |
+| SSH command | action, message | Runs the message text on the console | on a fake console |
+
+<!-- commandes:fin -->
 
 # Launching a game from a scenario
 
@@ -179,6 +307,29 @@ console's **Games** tab lists what it holds and copies a path in one click.
 The plugin calls Recalbox's own launcher, the one EmulationStation uses. The
 frontend is not told about it: it takes over again when the emulator closes.
 If a game is already running, it is stopped first.
+
+# Recalbox challenges
+
+Recalbox runs challenges: a game, rules, an end date, and a worldwide
+leaderboard. The cabinet keeps three files in
+`/recalbox/share/system/challenges`:
+
+| File | What it holds |
+| --- | --- |
+| `current.json` | the running challenge: name, game, system, end, and the top hundred |
+| `standing.json` | our place: `rank`, `ggs` |
+| `moves.json` | everyone's moves on the leaderboard |
+
+The plugin reads them **every five minutes** — a challenge does not move
+faster. `current.json` weighs some forty kilobytes, almost entirely the
+rules' code: only what is shown gets fetched.
+
+The tile shows the running challenge, the time left and the top three; the
+summary says where you stand, or "Not played yet".
+
+Not to be confused with **RetroAchievements**, which is another group: those
+are read from the RetroAchievements site with an API key, and follow an
+account, not a cabinet.
 
 # The cabinet LEDs
 
@@ -201,7 +352,7 @@ hotkeys are driven.
 A scenario can therefore blink the cabinet when the washing machine is done,
 or turn it red when a camera sees someone.
 
-# Challenges
+# RetroAchievements
 
 Recalbox plays along with [RetroAchievements](https://retroachievements.org/):
 the console keeps the player's name, and the achievements live on the site.
@@ -320,14 +471,14 @@ dashboard tile, the Health page, and updating the plugin from GitHub.
 ## Not yet tried on a cabinet
 
 Every action that acts: launching a game or a random one, quitting the game,
-restarting the frontend, shutting down, rebooting, waking on LAN, setting
-the volume, driving the LEDs. Some are tested end to end against a fake
+restarting the frontend, shutting down, rebooting, setting the volume,
+driving the LEDs. Some are tested end to end against a fake
 console in Docker — game launching, volume, SSH command, event relay —
 which checks the code but not how a real cabinet behaves.
 
-Three more need hardware the test cabinet does not have: **gamepad battery
-level** (entirely wired), **Kodi** (disabled) and **screen control** (no
-backlight).
+Four more need hardware the test cabinet does not have: **gamepad battery
+level** (entirely wired), **Kodi** (disabled), **screen control** (no
+backlight) and **wake on LAN**, which a Raspberry Pi does not allow.
 
 The full list, and a ten-minute test session to clear these points, are in
 [the testing document](../essais.md).

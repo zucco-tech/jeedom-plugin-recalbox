@@ -39,7 +39,7 @@ panneau, et n'ont pas été lancées sur une borne en service.
 | Lancer un jeu, jeu au hasard | couperait une partie en cours | fausse console Docker |
 | Quitter le jeu, relancer le frontend | idem | — |
 | Éteindre, redémarrer | coupe la borne | — |
-| Réveil par le réseau | demande l'adresse MAC, non renseignée | — |
+| Réveil par le réseau | **impossible sur cette borne** : un Raspberry Pi coupe sa carte réseau une fois éteint | — |
 | Régler le volume | change un réglage de la borne | fausse console Docker |
 | Piloter les LEDs (allumer, éteindre, couleur, clignoter) | écrase la palette posée par le panneau de la borne | un essai ancien, avant les corrections de couleurs |
 | Kodi | `kodi.enabled=0` sur cette borne | — |
@@ -58,13 +58,10 @@ parle, pas le relevé.
 
 ### Avant de commencer
 
-Renseigner l'**adresse MAC** dans la configuration de la console, sans quoi
-le réveil par le réseau ne peut pas être essayé. Elle se lit sur la console
-même :
-
-```bash
-cat /sys/class/net/eth0/address
-```
+Rien à préparer. Le réveil par le réseau ne fait pas partie de cette séance :
+la borne d'essai est un Raspberry Pi, qui coupe sa carte réseau une fois
+éteint — aucun paquet magique ne le rallumera, quel que soit le plugin. Il
+faudra l'éprouver sur une machine x86 dont le BIOS le permet.
 
 ### 1. Le volume — sans risque
 
@@ -98,15 +95,15 @@ par *Frontend arrêté* puis retrouver la borne, et les événements doivent
 continuer d'arriver après le redémarrage — c'est là qu'on vérifie que
 l'abonnement au bus se rétablit tout seul.
 
-### 6. Éteindre, puis réveiller
+### 6. Éteindre
 
-`Éteindre`. La tuile passe *Hors ligne* et le bouton **Allumer** apparaît —
-il n'existe que dans ce cas, et seulement si la MAC est renseignée. Puis
-`Allumer` : la borne doit démarrer, et le plugin la retrouver sans rien
-faire d'autre.
+`Éteindre`. La console doit s'arrêter proprement, et la tuile passer *Hors
+ligne* en moins d'un relevé. Rallumez-la ensuite à la main : le plugin doit
+la retrouver tout seul, et les événements reprendre sans rien faire.
 
 ### Ce qui restera hors de portée
 
-Kodi et le pilotage de l'écran demandent une borne configurée pour, et le
-niveau de batterie une manette sans fil. Ces trois-là resteront non
-vérifiés tant qu'une borne ne les présentera pas.
+Kodi et le pilotage de l'écran demandent une borne configurée pour, le
+niveau de batterie une manette sans fil, et le réveil par le réseau une
+machine qui n'est pas un Raspberry Pi. Ces quatre-là resteront non vérifiés
+tant qu'une borne ne les présentera pas.

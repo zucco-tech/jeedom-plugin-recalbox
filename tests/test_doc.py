@@ -18,6 +18,7 @@ RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(RACINE)
 sys.path.insert(0, os.path.join(RACINE, 'tests'))
 import outil_changelog
+import outil_commandes
 
 rates = 0
 
@@ -81,6 +82,35 @@ for langue, attendu in (('fr_FR', ('# Prérequis', 'Ce qui est vérifié')),
     texte = lire('docs/%s/index.md' % langue)
     for titre in attendu:
         verifie(titre in texte, '%s : la section « %s »' % (langue, titre))
+
+print('-- la liste des commandes --')
+verifie(outil_commandes.manquantes() == [],
+        'chaque commande du code a sa description (sinon : outil_commandes.py)')
+for langue in info['language']:
+    texte = lire('docs/%s/index.md' % langue)
+    bloc = texte.split(outil_commandes.DEBUT, 1)[-1].split(outil_commandes.FIN, 1)[0]
+    verifie(outil_commandes.DEBUT + bloc + outil_commandes.FIN == outil_commandes.fabriquer(langue),
+            '%s : la liste est à jour (sinon : python3 tests/outil_commandes.py)' % langue)
+
+print('-- les deux langues disent la même chose --')
+titres = {l: re.findall(r'^# .+$', lire('docs/%s/index.md' % l), re.M) for l in info['language']}
+verifie(len(set(len(t) for t in titres.values())) == 1,
+        'autant de sections dans chaque langue (%s)' % ', '.join(
+            '%s : %d' % (l, len(t)) for l, t in titres.items()))
+
+print('-- rien de personnel --')
+for langue in info['language']:
+    texte = lire('docs/%s/index.md' % langue)
+    # Une adresse MAC n'a rien à faire dans la documentation : celle d'une
+    # console se lit sur la console, la doc dit seulement où.
+    verifie(re.search(r'\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b', texte, re.I) is None,
+            '%s : aucune adresse MAC' % langue)
+    verifie(re.search(r'192\.168\.1\.(50|100|27|200)\b', texte) is None,
+            '%s : aucune adresse de la maison' % langue)
+for chemin in ('docs/essais.md', 'docs/evolutions.md', 'README.md'):
+    texte = lire(chemin)
+    verifie(re.search(r'2c:cf:67|192\.168\.1\.(50|100|27|200)\b', texte) is None,
+            '%s : ni la MAC ni les adresses de la maison' % chemin)
 
 print()
 print('Échecs : %d' % rates)

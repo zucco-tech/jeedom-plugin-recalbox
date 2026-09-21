@@ -7,6 +7,13 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.2.1
+
+- Correction : une installation neuve recevait paramiko 2.9.0, qui ne
+  s'importe plus avec une cryptography récente, et le démon refusait de
+  démarrer. Le minimum passe à 3.4, et une installation qui a reçu la 2.9.0
+  est détectée et réparée par la réinstallation des dépendances.
+
 ## 1.2
 
 - Jeedom écoute directement le bus d'événements de la console quand celle-ci

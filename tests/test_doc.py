@@ -112,6 +112,22 @@ for chemin in ('docs/essais.md', 'docs/evolutions.md', 'README.md'):
     verifie(re.search(r'2c:cf:67|192\.168\.1\.(50|100|27|200)\b', texte) is None,
             '%s : ni la MAC ni les adresses de la maison' % chemin)
 
+print('-- la dépendance Python --')
+# Jeedom lit la version comme un minimum pour vérifier, mais installe
+# EXACTEMENT celle-là sur une machine neuve. Épinglée trop bas, elle arrive
+# cassée : paramiko 2.9.0 ne s'importe plus avec une cryptography récente, et
+# c'est ce qu'une installation fraîche a reçu le 21 septembre 2026. D'où un
+# plancher récent, et ce contrôle.
+paquets = json.load(io.open('plugin_info/packages.json', encoding='utf-8'))
+version = (paquets.get('pip3', {}).get('paramiko') or {}).get('version', '')
+verifie(version != '', 'paramiko a une version minimale déclarée')
+verifie(not re.search(r'[<>=]', version),
+        'sans opérateur : Jeedom ne sait pas vérifier « >= », il accepterait tout')
+majeur = tuple(int(x) for x in re.findall(r'\d+', version)[:2]) if version else (0, 0)
+verifie(majeur >= (3, 4),
+        'au moins 3.4 : en dessous, une installation neuve reçoit un paramiko qui ne '
+        's’importe plus')
+
 print()
 print('Échecs : %d' % rates)
 sys.exit(1 if rates else 0)

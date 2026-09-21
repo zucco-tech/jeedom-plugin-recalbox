@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1
+
+- Fix: a fresh install received paramiko 2.9.0, which no longer imports
+  with a recent cryptography, and the daemon refused to start. The minimum
+  moves to 3.4, and an install that received 2.9.0 is detected and repaired
+  by reinstalling the dependencies.
+
 ## 1.2
 
 - Jeedom subscribes straight to the console's event bus when it allows it:

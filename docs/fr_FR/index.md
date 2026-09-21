@@ -42,7 +42,7 @@ Rien d'autre n'est nécessaire : ni partage Samba — le plugin lit les
 jaquettes lui-même, par SSH —, ni API web de la console, ni accès à
 Internet, sauf pour les défis RetroAchievements.
 
-Les dépendances (Python 3 et paramiko 2.9 ou plus récent) sont installées par
+Les dépendances (Python 3 et paramiko 3.4 ou plus récent) sont installées par
 Jeedom, dans un environnement propre au plugin, depuis sa page.
 
 ## Compatibilité

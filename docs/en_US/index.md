@@ -43,7 +43,7 @@ Nothing else is needed: no Samba share — the plugin reads box art itself,
 over SSH —, no web API on the console, no Internet access, except for
 RetroAchievements.
 
-Dependencies (Python 3 and paramiko 2.9 or newer) are installed by Jeedom,
+Dependencies (Python 3 and paramiko 3.4 or newer) are installed by Jeedom,
 in an environment of the plugin's own, from its page.
 
 ## Compatibility

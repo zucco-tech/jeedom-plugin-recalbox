@@ -1444,6 +1444,12 @@ class recalbox extends eqLogic
         if ($_type == 'info') {
             $cmd->setUnite($_def[2]);
             $cmd->setIsHistorized($_def[3]);
+            if ($_logical === 'duree_partie') {
+                /* Jeedom archive un nombre en le moyennant par heure : deux
+                   parties dans la même heure n'en feraient plus qu'une. Une
+                   durée de partie se garde telle quelle. */
+                $cmd->setConfiguration('historizeMode', 'none');
+            }
             if ($_logical == 'image') {
                 /* Gabarit du plugin : core/template/<version>/cmd.info.string.jaquette.html */
                 $cmd->setTemplate('dashboard', 'recalbox::jaquette');

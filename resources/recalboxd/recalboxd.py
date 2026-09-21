@@ -254,6 +254,7 @@ __JEEDOM_PY
 # fiche qu'au début d'une vraie partie.
 FICHE = r'''
 python3 - <<'__JEEDOM_PY'
+import json
 import os
 import xml.etree.ElementTree as ET
 
@@ -271,8 +272,11 @@ try:
         if os.path.basename(chemin) != cherche:
             jeu.clear()
             continue
-        texte = ' '.join((jeu.findtext('desc') or '').split())
-        print(texte[:600])
+        def champ(nom, taille):
+            return ' '.join((jeu.findtext(nom) or '').split())[:taille]
+        print(json.dumps({'desc': champ('desc', 1500),
+                          'date': champ('releasedate', 20),
+                          'note': champ('rating', 10)}))
         break
 except Exception:
     pass
@@ -410,6 +414,10 @@ echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 # Le sujet s'écrit sans barre oblique initiale, mais la documentation de
 # Recalbox en montre une : on écoute les deux, un abonnement de plus ne coûte
 # rien et aucun événement ne se perd.
+# Combien de fiches de jeu garder en mémoire : une ludothèque en compte des
+# dizaines de milliers, mais le défilement des clips repasse sur les mêmes.
+MEMOIRE_FICHES = 300
+
 # Ce qu'un événement du frontend renseigne à lui seul.
 CHAMPS_DU_JEU = ('etat', 'jeu_en_cours', 'jeu', 'systeme', 'systeme_id',
                  'emulateur', 'core', 'chemin_rom', 'image', 'jeu_developpeur',
@@ -652,6 +660,37 @@ def etat_batteries(lignes):
     detail = ', '.join('%s %d %%%s' % (nom, niveau, ' (en charge)' if charge else '')
                        for niveau, nom, charge in niveaux)
     return {'manettes_batterie': niveaux[0][0], 'manettes_batterie_detail': detail}
+
+
+FICHE_VIDE = {'jeu_description': '', 'jeu_annee': 0, 'jeu_note': 0}
+
+
+def lire_fiche(sortie):
+    """Ce que le gamelist dit d'un jeu, prêt pour Jeedom.
+
+    La date s'y écrit « 19870101T000000 » et la note entre 0 et 1 : on en
+    tire une année, et une note sur cinq comme en affichent les frontends.
+    """
+    ligne = (sortie or '').strip().splitlines()
+    ligne = ligne[-1] if ligne else ''
+    try:
+        brut = json.loads(ligne) if ligne.startswith('{') else {}
+    except ValueError:
+        brut = {}
+    fiche = dict(FICHE_VIDE)
+    fiche['jeu_description'] = brut.get('desc') or ''
+    annee = re.match(r'(\d{4})', brut.get('date') or '')
+    if annee and 1950 < int(annee.group(1)) < 2100:
+        fiche['jeu_annee'] = int(annee.group(1))
+    note = nombre(brut.get('note'))
+    if note is not None and 0 <= note <= 1:
+        fiche['jeu_note'] = round(note * 5, 1)
+    return fiche
+
+
+def heure_locale(instant):
+    """Un instant, écrit comme Jeedom écrit ses dates."""
+    return datetime.datetime.fromtimestamp(instant).strftime('%Y-%m-%d %H:%M:%S')
 
 
 def duree_lisible(secondes):
@@ -1171,6 +1210,10 @@ class Console:
         self.bus_bavard = False
         # Le début de la partie en cours, pour en donner la durée à la fin.
         self.debut_partie = None
+        self.partie_en_cours = None
+        # Les fiches déjà lues, et celle du jeu affiché en ce moment.
+        self.fiches = {}
+        self.fiche_affichee = None
         self.relais_en_place = None
         self.mesures_bus = 0.0
         self.en_jeu = False
@@ -1325,6 +1368,7 @@ class Console:
                     brut.update(lire_collecte(sortie_l))
                 self.compte_ludotheque = time.time() + 3600
             valeurs = self._traduire(brut)
+            self._suivre_la_fiche(valeurs, lire_es_state(brut.get('etat', '')))
             self.en_jeu = valeurs.get('jeu_en_cours') == 1
             attendu = self.evenement_bus
             if attendu:
@@ -1620,16 +1664,19 @@ class Console:
     # -- le chronomètre ----------------------------------------------------
 
     def _fiche_du_jeu(self, etat_es):
-        """La description du jeu qui démarre, lue dans son gamelist.
+        """La description du jeu affiché, lue dans son gamelist.
 
-        Une démonstration n'est pas une partie, et le frontend qui fait
-        défiler ses clips change de jeu toutes les trente secondes : on ne
-        va chercher la fiche qu'au début d'une vraie partie.
+        Le frontend fait défiler ses clips et change de jeu toutes les trente
+        secondes : chaque fiche lue est gardée en mémoire, et un jeu qui
+        repasse ne coûte plus rien. La lecture elle-même s'arrête au jeu
+        trouvé — six dixièmes de seconde sur un gamelist de dix méga-octets.
         """
         rom = (etat_es.get('GamePath') or '').strip()
         systeme = (etat_es.get('SystemId') or '').strip()
         if not rom or not systeme or '/' in systeme:
-            return {}
+            return dict(FICHE_VIDE)
+        if rom in self.fiches:
+            return dict(self.fiches[rom])
         liste = '%s/%s/gamelist.xml' % (self.roms, systeme)
         # Par l'environnement, et non recopiés dans le code : un titre de
         # jeu porte des apostrophes, des parenthèses et des esperluettes.
@@ -1640,9 +1687,14 @@ class Console:
         except Exception as exc:
             log.debug('%s : fiche du jeu — %s', self.etiquette, exc)
             return {}
-        return {'jeu_description': ' '.join(sortie.split())[:600]}
+        fiche = lire_fiche(sortie)
+        if len(self.fiches) >= MEMOIRE_FICHES:
+            # La plus ancienne s'en va : un dictionnaire garde l'ordre.
+            self.fiches.pop(next(iter(self.fiches)))
+        self.fiches[rom] = fiche
+        return dict(fiche)
 
-    def _chronometre(self, nom):
+    def _chronometre(self, nom, etat_es=None):
         """Ce que l'événement apprend sur la durée de la partie.
 
         La borne ne tient plus de statistiques de jeu — Recalbox 11 a
@@ -1650,18 +1702,49 @@ class Console:
         début et la fin de chaque partie : il suffit de regarder l'heure.
         Jeedom historise le reste.
         """
-        if nom in ('rungame', 'rundemo'):
+        # Une démonstration n'est pas une partie : le frontend en lance tout
+        # seul, et les compter remplirait le palmarès de jeux que personne
+        # n'a touchés.
+        if nom == 'rungame':
+            etat_es = etat_es or {}
             self.debut_partie = time.time()
+            self.partie_en_cours = {'jeu': etat_es.get('Game', ''),
+                                    'systeme': etat_es.get('System', ''),
+                                    'systeme_id': etat_es.get('SystemId', '')}
             return {}
-        if nom in ('endgame', 'enddemo', 'shutdown', 'reboot', 'quit'):
+        if nom in ('endgame', 'shutdown', 'reboot', 'quit'):
             debut, self.debut_partie = self.debut_partie, None
+            partie, self.partie_en_cours = self.partie_en_cours, None
             if debut is None:
                 return {}
-            minutes = round((time.time() - debut) / 60.0, 1)
+            fin = time.time()
+            minutes = round((fin - debut) / 60.0, 1)
             # Une partie d'une poignée de secondes, c'est un jeu lancé puis
             # quitté aussitôt : la compter fausserait les moyennes.
-            return {'duree_partie': minutes} if minutes >= 0.5 else {}
+            if minutes < 0.5:
+                return {}
+            # Une ligne par partie dans l'historique de Jeedom : de quoi tenir
+            # un palmarès — quel jeu, quand, combien de temps — sans rien
+            # garder ailleurs.
+            releve = dict(partie or {})
+            releve.update({'debut': heure_locale(debut), 'fin': heure_locale(fin),
+                           'minutes': minutes})
+            return {'duree_partie': minutes,
+                    'partie_terminee': json.dumps(releve, ensure_ascii=False,
+                                                  separators=(',', ':'))}
         return {}
+
+    def _suivre_la_fiche(self, valeurs, etat_es):
+        """La description suit le jeu que la tuile montre.
+
+        On ne relit la fiche que lorsque le jeu change : entre deux clips,
+        le relevé repasse sans rien demander au gamelist.
+        """
+        chemin = valeurs.get('chemin_rom', '')
+        if chemin == self.fiche_affichee:
+            return
+        self.fiche_affichee = chemin
+        valeurs.update(self._fiche_du_jeu(etat_es))
 
     def _partie_commencee(self, etat_es):
         """Ce qu'un début de partie apprend, au-delà du chronomètre.
@@ -1672,9 +1755,9 @@ class Console:
         — c'est celui qu'on veut voir dans un historique ou une
         notification. Une démonstration n'en est pas une.
         """
-        valeurs = {'jeu_partie': (etat_es.get('Game') or '').strip()}
-        valeurs.update(self._fiche_du_jeu(etat_es))
-        return valeurs
+        fiche = self._fiche_du_jeu(etat_es).get('jeu_description', '')  # figée
+        return {'jeu_partie': (etat_es.get('Game') or '').strip(),
+                'partie_description': fiche}
 
     # -- le bus de la console ----------------------------------------------
 
@@ -1735,7 +1818,7 @@ class Console:
         for cle in CHAMPS_DU_JEU:
             valeurs[cle] = traduit.get(cle, '')
         valeurs.update(ETATS_ANNONCES.get(nom, {}))
-        valeurs.update(self._chronometre(nom))
+        valeurs.update(self._chronometre(nom, etat_es))
         if nom == 'rungame':
             valeurs.update(self._partie_commencee(etat_es))
         self._changer(valeurs)
@@ -1888,7 +1971,7 @@ class Console:
             for cle in CHAMPS_DU_JEU:
                 valeurs[cle] = traduit.get(cle, '')
         valeurs.update(ETATS_ANNONCES.get(nom, {}))
-        valeurs.update(self._chronometre(nom))
+        valeurs.update(self._chronometre(nom, etat_es))
         if nom == 'rungame':
             valeurs.update(self._partie_commencee(etat_es))
         self._changer(valeurs)

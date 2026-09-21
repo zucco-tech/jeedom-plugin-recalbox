@@ -182,11 +182,15 @@ historique et les scénarios qui s'en servent restent intacts.
 | Nombre de joueurs | info, nombre | Combien de joueurs | oui |
 | Jeu en favori | info, binaire | Binaire : le jeu est en favori | oui |
 | Jeu de la partie | info, texte | Le jeu auquel on joue **vraiment**, figé sur la dernière partie | oui |
-| Description du jeu | info, texte | Le synopsis, lu dans le gamelist au début de la partie | oui |
+| Description de la partie | info, texte | Le synopsis du jeu de la dernière partie, figé avec elle | sur une imitation |
+| Description du jeu | info, texte | Le synopsis du jeu affiché, lu dans son gamelist | oui |
+| Année du jeu | info, nombre | Son année de sortie | oui |
+| Note du jeu | info, nombre | Sa note, sur cinq | oui |
 | Clip du jeu | info, texte | Le chemin du clip d'aperçu — le plugin ne le rapatrie pas | oui |
-| Dernière capture d'écran | info, texte | Le chemin de la dernière capture d'écran | oui |
+| Dernière capture d’écran | info, texte | Le chemin de la dernière capture d'écran | oui |
 | Dernier événement | info, texte | Le dernier événement du frontend : `rungame`, `endgame`… | oui |
 | Durée de la partie | info, nombre | La durée de la dernière partie, en minutes, historisée | sur une imitation |
+| Partie terminée | info, texte | Une ligne par partie finie, historisée : jeu, système, début, fin, minutes — de quoi tenir un palmarès | sur une imitation |
 | Frontend actif | info, binaire | Binaire : EmulationStation tourne | oui |
 | Quitter le jeu | action, bouton | Ferme le jeu en cours | pas encore |
 | Lancer un jeu | action, message | Titre = le système, message = le chemin du jeu | sur une imitation |
@@ -248,7 +252,7 @@ historique et les scénarios qui s'en servent restent intacts.
 | Éteindre les LEDs | action, bouton | Éteint les boutons | pas encore |
 | Régler la luminosité des LEDs | action, curseur | Règle leur luminosité | pas encore |
 | Couleur des LEDs | action, message | Une couleur unie : `#RRGGBB` ou `255 0 0` | pas encore |
-| Couleurs d'une console | action, message | Rend au panneau les couleurs du système — à lancer après un essai | pas encore |
+| Couleurs d’une console | action, message | Rend au panneau les couleurs du système — à lancer après un essai | pas encore |
 | Faire clignoter les LEDs | action, bouton | Fait clignoter les boutons | pas encore |
 
 ### Défis RetroAchievements
@@ -291,8 +295,8 @@ historique et les scénarios qui s'en servent restent intacts.
 | Commande | Type | Ce qu’elle dit, ou fait | Éprouvée sur une borne |
 | --- | --- | --- | --- |
 | Luminosité | info, nombre | La luminosité de l'écran, s'il est piloté | matériel absent |
-| Allumer l'écran | action, bouton | Allume l'écran | matériel absent |
-| Éteindre l'écran | action, bouton | Éteint l'écran | matériel absent |
+| Allumer l’écran | action, bouton | Allume l'écran | matériel absent |
+| Éteindre l’écran | action, bouton | Éteint l'écran | matériel absent |
 | Régler la luminosité | action, curseur | Règle la luminosité de l'écran | matériel absent |
 
 ### Commande SSH

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0
+
+- The displayed game's sheet: its description, year and rating, read in one
+  pass from the gamelist and kept in memory — the scrolling clips don't
+  re-read a game already seen. On the tile, the description fits on two
+  lines; a click on the box art opens the full sheet.
+- Every finished session leaves a logged line: game, system, start, end,
+  length. Enough for a leaderboard without keeping anything elsewhere.
+- Demos no longer count as sessions.
+- Four command names lost their apostrophe, which Jeedom strips from names:
+  they are restored, without touching any you renamed yourself.
+
 ## 1.2.2
 
 - The daemon's command port moves from 55830 to 55840: the former was

@@ -177,11 +177,15 @@ history and the scenarios that use them stay intact.
 | Number of players | info, number | How many players | yes |
 | Favourite game | info, binary | Binary: the game is a favourite | yes |
 | Game being played | info, text | The game actually **played**, frozen on the last session | yes |
-| Game description | info, text | The synopsis, read from the gamelist when the session starts | yes |
+| Session description | info, text | The synopsis of the last session's game, frozen with it | on a fake console |
+| Game description | info, text | The displayed game's synopsis, read from its gamelist | yes |
+| Game year | info, number | Its release year | yes |
+| Game rating | info, number | Its rating, out of five | yes |
 | Game clip | info, text | The preview clip's path — the plugin does not fetch it | yes |
 | Latest screenshot | info, text | The latest screenshot's path | yes |
 | Last event | info, text | The frontend's last event: `rungame`, `endgame`… | yes |
 | Game length | info, number | The last session's length, in minutes, logged | on a fake console |
+| Finished session | info, text | One line per finished session, logged: game, system, start, end, minutes — enough for a leaderboard | on a fake console |
 | Frontend running | info, binary | Binary: EmulationStation is running | yes |
 | Quit the game | action, button | Closes the running game | not yet |
 | Launch a game | action, message | Title = the system, message = the game's path | on a fake console |
@@ -243,7 +247,7 @@ history and the scenarios that use them stay intact.
 | Turn the LEDs off | action, button | Turns the buttons off | not yet |
 | Set the LED brightness | action, slider | Sets their brightness | not yet |
 | LED colour | action, message | A single colour: `#RRGGBB` or `255 0 0` | not yet |
-| A console's colours | action, message | Gives the panel back its system colours — run it after a test | not yet |
+| A console’s colours | action, message | Gives the panel back its system colours — run it after a test | not yet |
 | Blink the LEDs | action, button | Makes the buttons blink | not yet |
 
 ### RetroAchievements challenges

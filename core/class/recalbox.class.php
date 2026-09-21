@@ -74,11 +74,15 @@ class recalbox extends eqLogic
         'jeu_joueurs'       => array('Nombre de joueurs', 'numeric', '', 0, 'jeu'),
         'jeu_favori'        => array('Jeu en favori', 'binary', '', 0, 'jeu'),
         'jeu_partie'        => array('Jeu de la partie', 'string', '', 0, 'jeu'),
+        'partie_description' => array('Description de la partie', 'string', '', 0, 'jeu'),
         'jeu_description'   => array('Description du jeu', 'string', '', 0, 'jeu'),
+        'jeu_annee'         => array('Année du jeu', 'numeric', '', 0, 'jeu'),
+        'jeu_note'          => array('Note du jeu', 'numeric', '/5', 0, 'jeu'),
         'jeu_video'         => array('Clip du jeu', 'string', '', 0, 'jeu'),
-        'capture'           => array('Dernière capture d\'écran', 'string', '', 0, 'jeu'),
+        'capture'           => array('Dernière capture d’écran', 'string', '', 0, 'jeu'),
         'dernier_evenement' => array('Dernier événement', 'string', '', 0, 'jeu'),
         'duree_partie'      => array('Durée de la partie', 'numeric', 'min', 1, 'jeu'),
+        'partie_terminee'   => array('Partie terminée', 'string', '', 1, 'jeu'),
         'frontend'          => array('Frontend actif', 'binary', '', 0, 'jeu'),
         'temperature'       => array('Température', 'numeric', '°C', 1, 'mesures'),
         'cpu'               => array('Charge CPU', 'numeric', '%', 1, 'mesures'),
@@ -142,14 +146,14 @@ class recalbox extends eqLogic
         'redemarrer_frontend' => array('Redémarrer le frontend', 'other', '', 1, 'controle'),
         'volume_regler'       => array('Régler le volume', 'slider', 'volume', 0, 'controle'),
         'lancer_kodi'         => array('Lancer Kodi', 'other', '', 0, 'kodi'),
-        'ecran_on'            => array('Allumer l\'écran', 'other', '', 0, 'ecran'),
-        'ecran_off'           => array('Éteindre l\'écran', 'other', '', 0, 'ecran'),
+        'ecran_on'            => array('Allumer l’écran', 'other', '', 0, 'ecran'),
+        'ecran_off'           => array('Éteindre l’écran', 'other', '', 0, 'ecran'),
         'luminosite_regler'   => array('Régler la luminosité', 'slider', 'luminosite', 0, 'ecran'),
         'leds_on'             => array('Allumer les LEDs', 'other', 'leds_luminosite', 0, 'leds'),
         'leds_off'            => array('Éteindre les LEDs', 'other', 'leds_luminosite', 0, 'leds'),
         'leds_regler'         => array('Régler la luminosité des LEDs', 'slider', 'leds_luminosite', 0, 'leds'),
         'leds_couleur'        => array('Couleur des LEDs', 'message', '', 0, 'leds'),
-        'leds_systeme'        => array('Couleurs d\'une console', 'message', '', 0, 'leds'),
+        'leds_systeme'        => array('Couleurs d’une console', 'message', '', 0, 'leds'),
         'leds_clignoter'      => array('Faire clignoter les LEDs', 'other', '', 0, 'leds'),
         'ra_rafraichir'       => array('Relire les défis', 'other', '', 0, 'defis'),
         'commande'            => array('Commande SSH', 'message', '', 1, 'ssh'),
@@ -1356,6 +1360,11 @@ class recalbox extends eqLogic
                     $actif = $actif && $this->reveillable();
                 }
                 $cmd = $this->getCmd($type, $logical);
+                if (is_object($cmd) && isset(self::NOMS_ABIMES[$logical])
+                    && $cmd->getName() === self::NOMS_ABIMES[$logical]) {
+                    $cmd->setName(__($def[0], __FILE__));
+                    $cmd->save();
+                }
                 if (!is_object($cmd)) {
                     if (!$actif) {
                         $ordre++;
@@ -1523,10 +1532,20 @@ class recalbox extends eqLogic
     // ----------------------------------------------------------------
 
     /* Ce que la tuile affiche et suit en direct. */
+    /* Les noms que Jeedom a amputés de leur apostrophe droite dans les
+       versions 1.2.x : ceux-là, et seulement ceux-là, sont rétablis. */
+    const NOMS_ABIMES = array(
+        'capture' => 'Dernière capture décran',
+        'ecran_on' => 'Allumer lécran',
+        'ecran_off' => 'Éteindre lécran',
+        'leds_systeme' => 'Couleurs dune console',
+    );
+
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
         'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre',
         'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise', 'leds_couleurs',
-        'musique_titre', 'jeu_genre', 'jeu_joueurs', 'jeu_description', 'alimentation',
+        'musique_titre', 'jeu_genre', 'jeu_joueurs', 'jeu_description', 'jeu_annee',
+        'jeu_note', 'alimentation',
         'challenge_nom', 'challenge_restant', 'challenge_resume', 'challenge_top');
 
     /* Les boutons de la tuile, dans l'ordre où ils s'affichent. */
@@ -1613,6 +1632,7 @@ class recalbox extends eqLogic
             'l_points' => __('points', __FILE__),
             'l_manettes' => __('manettes', __FILE__),
             'l_joueurs' => __('joueurs', __FILE__),
+            'l_fiche' => __('Fiche du jeu', __FILE__),
         );
         $abonnements = array();
         foreach (self::TUILE_INFOS as $logical) {

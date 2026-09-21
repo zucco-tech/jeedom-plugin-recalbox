@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0
+
+- La fiche du jeu affiché : sa description, son année et sa note, lues en une
+  seule fois dans le gamelist et gardées en mémoire — le défilement des clips
+  ne relit pas un jeu déjà vu. Sur la tuile, la description tient sur deux
+  lignes ; un clic sur la boîte ouvre la fiche entière.
+- Chaque partie terminée laisse une ligne historisée : jeu, système, début,
+  fin, durée. De quoi tenir un palmarès sans rien garder ailleurs.
+- Les démonstrations ne comptent plus comme des parties.
+- Quatre noms de commande perdaient leur apostrophe, que Jeedom retire des
+  noms : ils sont rétablis, sans toucher à ceux qu'on aurait renommés.
+
 ## 1.2.2
 
 - Le port d'ordres du démon passe de 55830 à 55840 : le premier était déjà

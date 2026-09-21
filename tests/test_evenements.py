@@ -89,6 +89,7 @@ import time as _temps
 
 chrono = R.Console.__new__(R.Console)
 chrono.debut_partie = None
+chrono.partie_en_cours = None
 verifie(chrono._chronometre('rungame') == {} and chrono.debut_partie is not None,
         'une partie qui commence lance le chronomètre')
 chrono.debut_partie = _temps.time() - 754          # douze minutes et demie
@@ -106,6 +107,59 @@ verifie('duree_partie' in chrono._chronometre('shutdown'),
         'une console éteinte en pleine partie compte quand même')
 verifie(chrono._chronometre('startgameclip') == {},
         'un clip qui démarre ne touche pas au chronomètre')
+
+print('-- une démonstration n’est pas une partie --')
+chrono.debut_partie = None
+verifie(chrono._chronometre('rundemo') == {} and chrono.debut_partie is None,
+        'le frontend qui lance une démo ne démarre pas le chronomètre')
+verifie(chrono._chronometre('enddemo') == {},
+        'et sa fin ne compte rien : le palmarès ne se remplit que de vraies parties')
+
+print('-- chaque partie laisse sa ligne --')
+chrono._chronometre('rungame', {'Game': 'Super Mario World', 'System': 'Super Nintendo',
+                                'SystemId': 'snes'})
+chrono.debut_partie = _temps.time() - 900              # un quart d’heure
+sortie = chrono._chronometre('endgame', {})
+ligne = json.loads(sortie.get('partie_terminee', '{}'))
+verifie(ligne.get('jeu') == 'Super Mario World' and ligne.get('systeme_id') == 'snes',
+        'la ligne dit quel jeu, sur quel système')
+verifie(abs(ligne.get('minutes', 0) - 15.0) < 0.2 and ligne.get('debut') and ligne.get('fin'),
+        'et combien de temps, avec le début et la fin')
+verifie(sortie.get('duree_partie') == ligne.get('minutes'),
+        'la durée seule reste disponible pour les courbes')
+chrono._chronometre('rungame', {'Game': 'Tetris'})
+chrono.debut_partie = _temps.time() - 5
+verifie('partie_terminee' not in chrono._chronometre('endgame', {}),
+        'un jeu quitté aussitôt ne laisse pas de ligne')
+
+print('-- la fiche d’un jeu --')
+fiche = R.lire_fiche(json.dumps({'desc': 'Combattez des monstres.', 'date': '19911023T000000',
+                                 'note': '0.96'}))
+verifie(fiche['jeu_description'] == 'Combattez des monstres.', 'la description')
+verifie(fiche['jeu_annee'] == 1991, 'l’année, tirée de « 19911023T000000 »')
+verifie(fiche['jeu_note'] == 4.8, 'la note, ramenée de 0,96 à 4,8 sur cinq')
+verifie(R.lire_fiche('') == R.FICHE_VIDE and R.lire_fiche('python3: not found') == R.FICHE_VIDE,
+        'un gamelist absent, ou une console sans python3, donnent une fiche vide')
+verifie(R.lire_fiche(json.dumps({'date': 'inconnue', 'note': '7'}))['jeu_annee'] == 0
+        and R.lire_fiche(json.dumps({'note': '7'}))['jeu_note'] == 0,
+        'une date ou une note aberrantes ne passent pas')
+
+print('-- les fiches déjà lues ne se relisent pas --')
+memoire = R.Console.__new__(R.Console)
+memoire.fiches = {'/roms/snes/smw.sfc': dict(fiche)}
+memoire.fiche_affichee = None
+memoire.executer_shell = lambda *a, **k: (_ for _ in ()).throw(AssertionError('relue'))
+verifie(memoire._fiche_du_jeu({'GamePath': '/roms/snes/smw.sfc', 'SystemId': 'snes'})
+        ['jeu_annee'] == 1991,
+        'un jeu qui repasse dans le défilement sort de la mémoire, sans lire le gamelist')
+valeurs = {'chemin_rom': '/roms/snes/smw.sfc'}
+memoire._suivre_la_fiche(valeurs, {'GamePath': '/roms/snes/smw.sfc', 'SystemId': 'snes'})
+verifie(valeurs.get('jeu_description') == 'Combattez des monstres.',
+        'la description suit le jeu que la tuile montre')
+valeurs = {'chemin_rom': '/roms/snes/smw.sfc'}
+memoire._suivre_la_fiche(valeurs, {'GamePath': '/roms/snes/smw.sfc', 'SystemId': 'snes'})
+verifie('jeu_description' not in valeurs,
+        'et entre deux clips du même jeu, le relevé ne redemande rien')
 
 print()
 print('Échecs : %d' % rates)

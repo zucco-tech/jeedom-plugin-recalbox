@@ -239,9 +239,19 @@ Une version se promeut d'un cran à la fois, sans rien réécrire :
 
 ```bash
 git checkout beta && git merge --ff-only main && git push origin beta
-# après les retours des testeurs
+# après un essai concluant en bêta, et seulement avec un accord explicite
 git checkout stable && git merge --ff-only beta && git push origin stable
 ```
+
+**`stable` ne s'avance jamais d'initiative**, pas même pour de la
+documentation ou des métadonnées : elle attend qu'un essai réel ait eu lieu
+sur la branche `beta` et que son auteur le dise. En cas d'urgence non plus :
+on explique et on demande. `stable` n'est donc jamais en avance sur `beta`.
+
+Chaque poussée en `beta` s'accompagne de ce qu'il y a à éprouver : ce qui a
+changé, ce qu'il faut regarder, ce qui doit se produire. Le document
+[docs/essais.md](docs/essais.md) tient la liste de ce qui a été vu
+fonctionner sur une borne réelle, et de ce qui ne l'a pas encore été.
 
 Le numéro de version de `plugin_info/info.json` et l'entrée de
 `docs/*/changelog.md` sont mis à jour sur `main` avant la promotion vers

@@ -90,6 +90,38 @@ try {
     verifie(is_object($ancien->getCmd('info', 'luminosite')), 'l\'ancienne case « écran » est reprise');
     verifie(is_object($ancien->getCmd('action', 'commande')), 'l\'ancienne case « SSH » est reprise');
     $ancien->remove();
+
+    /* 7. Une mise à jour qui apporte des commandes, et des noms abîmés */
+    $maj = new recalbox();
+    $maj->setEqType_name('recalbox');
+    $maj->setName('Zz mise à jour ' . getmypid());
+    $maj->setIsEnable(0);
+    $maj->setConfiguration('hote', '');
+    $maj->setConfiguration('groupes', array('jeu' => 1, 'ecran' => 1, 'leds' => 1));
+    $maj->save();
+    $maj = eqLogic::byId($maj->getId());
+    /* Comme une installation d'avant la 1.3 : une commande qui n'existe pas
+       encore, un nom que Jeedom a amputé, et un nom que l'utilisateur a
+       choisi lui-même. */
+    $maj->getCmd('info', 'partie_terminee')->remove();
+    $abime = $maj->getCmd('action', 'ecran_on');
+    DB::Prepare('UPDATE cmd SET name = :n WHERE id = :id',
+        array('n' => 'Allumer lécran', 'id' => $abime->getId()), DB::FETCH_TYPE_ROW);
+    $choisi = $maj->getCmd('action', 'ecran_off');
+    $choisi->setName('Extinction du moniteur');
+    $choisi->save();
+    $maj = eqLogic::byId($maj->getId());
+    verifie(!$maj->commandesAJour(), 'une commande manquante est repérée');
+    recalbox::synchroniserCommandes();
+    $maj = eqLogic::byId($maj->getId());
+    verifie(is_object($maj->getCmd('info', 'partie_terminee')),
+        'la commande apportée par la mise à jour est créée sans rouvrir l\'équipement');
+    verifie($maj->getCmd('action', 'ecran_on')->getName() === 'Allumer l’écran',
+        'le nom que Jeedom avait abîmé est rétabli');
+    verifie($maj->getCmd('action', 'ecran_off')->getName() === 'Extinction du moniteur',
+        'le nom choisi par l\'utilisateur est laissé tel quel');
+    verifie($maj->commandesAJour(), 'et ensuite, plus rien à faire');
+    $maj->remove();
 } finally {
     $eq->remove();
     echo "\néquipements jetables supprimés\n";

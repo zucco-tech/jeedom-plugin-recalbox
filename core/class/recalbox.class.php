@@ -370,6 +370,9 @@ class recalbox extends eqLogic
      */
     public static function cron15()
     {
+        /* Rattrapage d'une mise à jour : le cron tourne dans un processus
+           neuf, qui charge toujours la classe telle qu'elle est sur le disque. */
+        self::synchroniserCommandes();
         self::cron15Defis();
         if (self::deamon_info()['state'] != 'ok') {
             return;
@@ -1345,6 +1348,43 @@ class recalbox extends eqLogic
             return (int) $this->getConfiguration('sshlibre', 0) === 1;
         }
         return (int) self::GROUPES[$_groupe][1] === 1;
+    }
+
+    /**
+     * Crée les commandes qu'une mise à jour a apportées, et rétablit les
+     * noms que Jeedom avait abîmés.
+     *
+     * Une commande n'apparaît qu'à l'enregistrement de l'équipement. Sans
+     * cela, une commande ajoutée par une nouvelle version n'existerait pas
+     * tant que personne n'ouvre l'équipement — et le démon enverrait ses
+     * valeurs dans le vide. On n'enregistre que ce qui en a besoin.
+     */
+    public static function synchroniserCommandes()
+    {
+        foreach (eqLogic::byType('recalbox') as $eqLogic) {
+            if (!$eqLogic->commandesAJour()) {
+                $eqLogic->save();
+            }
+        }
+    }
+
+    public function commandesAJour()
+    {
+        foreach (array('info' => self::INFOS, 'action' => self::ACTIONS) as $type => $liste) {
+            foreach ($liste as $logical => $def) {
+                $actif = $this->groupeActif($def[4])
+                    && ($logical !== 'allumer' || $this->reveillable());
+                $cmd = $this->getCmd($type, $logical);
+                if ($actif && !is_object($cmd)) {
+                    return false;
+                }
+                if (is_object($cmd) && isset(self::NOMS_ABIMES[$logical])
+                    && $cmd->getName() === self::NOMS_ABIMES[$logical]) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     public function postSave()

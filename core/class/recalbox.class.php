@@ -515,6 +515,11 @@ class recalbox extends eqLogic
                 return is_object($cmd) ? (string) $cmd->execCmd() : '';
             };
             $enLigne = $valeur('en_ligne') === '1';
+            /* Une borne d'arcade passe le plus clair de son temps éteinte :
+               ce n'est pas une panne, et la page Santé n'a pas à s'en
+               alarmer. Une console qui n'a jamais répondu, en revanche, est
+               le signe d'une adresse ou d'un mot de passe à revoir. */
+            $dejaVue = (int) cache::byKey('recalbox::vue::' . $eqLogic->getId())->getValue(0);
             $details = array();
             if ($enLigne) {
                 if ($valeur('version') !== '') {
@@ -531,16 +536,28 @@ class recalbox extends eqLogic
                     $details[] = __('relevé', __FILE__) . ' ' . date('H:i:s', strtotime($date));
                 }
             }
+            if ($enLigne) {
+                $etat = __('En ligne', __FILE__)
+                    . (empty($details) ? '' : ' — ' . implode(' · ', $details));
+                $conseil = '';
+            } elseif ($dejaVue > 0) {
+                $etat = __('Hors ligne', __FILE__) . ' — ' . __('vue pour la dernière fois le', __FILE__)
+                    . ' ' . date('d/m/Y à H:i', $dejaVue);
+                $conseil = '';
+            } else {
+                $etat = __('Jamais jointe', __FILE__);
+                $conseil = __('Vérifiez l\'adresse, le SSH de la console et son mot de passe : « Tester la connexion » dit ce qui manque', __FILE__);
+            }
             $retour[] = array(
                 'test' => $eqLogic->getName() . ' (' . $eqLogic->getConfiguration('hote', '?') . ')',
-                'result' => $enLigne
-                    ? __('En ligne', __FILE__) . (empty($details) ? '' : ' — ' . implode(' · ', $details))
-                    : __('Hors ligne', __FILE__),
-                'advice' => $enLigne ? '' : __('Console éteinte, ou SSH inaccessible : utilisez « Tester la connexion »', __FILE__),
-                'state' => $enLigne,
+                'result' => $etat,
+                'advice' => $conseil,
+                /* Éteinte, elle reste au vert : seule une console jamais
+                   jointe est un défaut à corriger. */
+                'state' => $enLigne || $dejaVue > 0,
             );
 
-            if ((int) $eqLogic->getConfiguration('relais', 1) === 1) {
+            if ($enLigne && (int) $eqLogic->getConfiguration('relais', 1) === 1) {
                 /* Deux chemins possibles : Jeedom écoute le bus lui-même, ou
                    un relais posé sur la console le lui répète. Le second se
                    reconnaît à l'événement « relais » qu'il annonce en
@@ -1006,7 +1023,10 @@ class recalbox extends eqLogic
         }
         $connus = self::adressesConnues();
 
-        $ouverts = self::portsOuverts($base, array(22, 80));
+        /* Quatre portes plutôt qu'une : le manager web peut être désactivé,
+           et une borne dont le nom ne dit pas « recalbox » — une borne
+           d'arcade s'appelle rarement ainsi — passait alors inaperçue. */
+        $ouverts = self::portsOuverts($base, array(22, 80, 81, 1883));
         /* Les noms sont demandés d'un coup : une question par machine, et une
            seule attente pour toutes les réponses. */
         $noms = self::nomsDiffuses(array_keys($ouverts));
@@ -1016,8 +1036,16 @@ class recalbox extends eqLogic
                 continue;   // sans SSH, le plugin n'a rien à dire à la machine
             }
             $nom = '';
-            $certitude = isset($ports[80]) ? self::estRecalbox($ip, $nom) : false;
+            $certitude = isset($ports[81]) && self::apiRecalbox($ip);
+            if (!$certitude && isset($ports[80])) {
+                $certitude = self::estRecalbox($ip, $nom);
+            }
             $hote = $noms[$ip] ?? '';
+            /* Le bus d'événements : une machine qui ouvre le SSH et ce
+               bus-là est une Recalbox, quel que soit son nom. */
+            if (!$certitude && isset($ports[1883]) && self::busRecalbox($ip)) {
+                $certitude = true;
+            }
             if (!$certitude && stripos($hote, 'recalbox') === false) {
                 continue;   // une machine avec SSH n'est pas une console
             }
@@ -1107,6 +1135,94 @@ class recalbox extends eqLogic
 
     /* Le gestionnaire web de Recalbox se présente dans sa page d'accueil : on
        y lit aussi le nom que la console se donne, s'il y figure. */
+    /**
+     * L'API du gestionnaire, sur le port 81 : elle rend l'état du frontend
+     * en quelques millisecondes, et ne ment pas sur ce qu'elle est.
+     */
+    private static function apiRecalbox($_ip)
+    {
+        /* Le gestionnaire ne referme pas toujours la connexion : on lit au
+           fil de l'eau et on s'arrête dès qu'on l'a reconnu, plutôt que
+           d'attendre le délai entier sur chaque machine balayée. */
+        $prise = @stream_socket_client('tcp://' . $_ip . ':81', $errno, $errstr, 2);
+        if ($prise === false) {
+            return false;
+        }
+        try {
+            stream_set_timeout($prise, 2);
+            @fwrite($prise, "GET /api/status HTTP/1.0\r\nHost: " . $_ip
+                . "\r\nConnection: close\r\n\r\n");
+            $recu = '';
+            $fin = microtime(true) + 2;
+            while (microtime(true) < $fin && strlen($recu) < 8192) {
+                if (strpos($recu, '"Action"') !== false || strpos($recu, '"System"') !== false) {
+                    return true;
+                }
+                $bloc = @fread($prise, 2048);
+                if ($bloc === '' || $bloc === false) {
+                    if (feof($prise)) {
+                        break;
+                    }
+                    usleep(50000);
+                    continue;
+                }
+                $recu .= $bloc;
+            }
+            return strpos($recu, '"Action"') !== false || strpos($recu, '"System"') !== false;
+        } finally {
+            @fclose($prise);
+        }
+    }
+
+    /**
+     * Le bus d'événements de la console.
+     *
+     * Un courtier qui répond ne suffit pas : une maison en compte souvent
+     * un, pour la domotique — celui d'un serveur Zigbee a failli être pris
+     * pour une console. On s'abonne donc, et on attend d'entendre parler
+     * Recalbox : le frontend publie son état chaque seconde.
+     */
+    private static function busRecalbox($_ip)
+    {
+        $prise = @stream_socket_client('tcp://' . $_ip . ':1883', $errno, $errstr, 2);
+        if ($prise === false) {
+            return false;
+        }
+        try {
+            stream_set_timeout($prise, 1);
+            $identite = 'jeedom-' . substr(md5(uniqid('', true)), 0, 8);
+            $corps = pack('n', 4) . 'MQTT' . chr(4) . chr(2) . pack('n', 10)
+                . pack('n', strlen($identite)) . $identite;
+            @fwrite($prise, chr(0x10) . chr(strlen($corps)) . $corps);
+            $accuse = @fread($prise, 4);
+            if (strlen($accuse) < 4 || (ord($accuse[0]) >> 4) !== 2 || ord($accuse[3]) !== 0) {
+                return false;
+            }
+            $sujet = 'Recalbox/#';
+            $corps = pack('n', 1) . pack('n', strlen($sujet)) . $sujet . chr(0);
+            @fwrite($prise, chr(0x82) . chr(strlen($corps)) . $corps);
+            /* Le sujet voyage en clair dans chaque publication : l'y trouver
+               suffit, sans démonter le protocole. */
+            $fin = microtime(true) + 3;
+            $recu = '';
+            while (microtime(true) < $fin && strlen($recu) < 8192) {
+                $bloc = @fread($prise, 2048);
+                if ($bloc === '' || $bloc === false) {
+                    usleep(100000);
+                    continue;
+                }
+                $recu .= $bloc;
+                if (strpos($recu, 'Recalbox/') !== false) {
+                    return true;
+                }
+            }
+            return false;
+        } finally {
+            @fwrite($prise, chr(0xE0) . chr(0));   // au revoir
+            @fclose($prise);
+        }
+    }
+
     private static function estRecalbox($_ip, &$_nom)
     {
         $contexte = stream_context_create(array('http' => array(

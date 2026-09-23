@@ -7,6 +7,17 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.1
+
+- La détection reconnaît une console par son API ou par son bus d'événements,
+  et non plus seulement par son gestionnaire web : une borne dont le nom ne
+  dit pas « recalbox » et dont le gestionnaire est désactivé restait
+  invisible. Le bus doit parler Recalbox pour compter — un courtier MQTT
+  domotique n'est pas une console.
+- La page Santé ne s'alarme plus d'une borne éteinte : elle dit depuis quand
+  elle est hors ligne. Seule une console jamais jointe reste signalée comme
+  un défaut, avec ce qu'il faut vérifier.
+
 ## 1.3.0
 
 - La fiche du jeu affiché : sa description, son année et sa note, lues en une

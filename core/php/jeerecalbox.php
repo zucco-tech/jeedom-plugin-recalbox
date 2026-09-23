@@ -69,6 +69,17 @@ foreach ($corps['events'] ?? array() as $evenement) {
         $valeur = recalbox::traduireValeur($logical, $valeur);
         $change = $eqLogic->checkAndUpdateCmd($logical, $valeur) || $change;
     }
+    /* Quand une console répond, on retient l'heure : la page Santé sait
+       alors distinguer une borne simplement éteinte — son état le plus
+       courant — d'une console qui n'a jamais répondu. Une fois par heure
+       suffit, l'écriture n'a pas à suivre chaque relevé. */
+    if ((string) ($evenement['values']['en_ligne'] ?? '') === '1') {
+        $cle = 'recalbox::vue::' . $eqLogic->getId();
+        if (time() - (int) cache::byKey($cle)->getValue(0) > 3600) {
+            cache::set($cle, time());
+        }
+    }
+
     /* Mettre à jour les commandes rafraîchit leurs widgets, pas la tuile de
        l'équipement : c'est elle qui rassemble tout, et c'est à nous de
        demander son redessin. */

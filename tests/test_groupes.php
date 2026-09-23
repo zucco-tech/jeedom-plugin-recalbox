@@ -122,6 +122,41 @@ try {
         'le nom choisi par l\'utilisateur est laissé tel quel');
     verifie($maj->commandesAJour(), 'et ensuite, plus rien à faire');
     $maj->remove();
+
+    /* 8. Une borne éteinte n'est pas une panne */
+    $eteinte = new recalbox();
+    $eteinte->setEqType_name('recalbox');
+    $eteinte->setName('Zz éteinte ' . getmypid());
+    $eteinte->setIsEnable(1);
+    $eteinte->setConfiguration('hote', '');
+    $eteinte->save();
+    $eteinte = eqLogic::byId($eteinte->getId());
+    $eteinte->checkAndUpdateCmd('en_ligne', 0);
+
+    $ligne = null;
+    foreach (recalbox::health() as $l) {
+        if (strpos($l['test'], 'Zz éteinte') === 0) { $ligne = $l; }
+    }
+    verifie(is_array($ligne) && $ligne['state'] === false,
+        'une console jamais jointe est signalée comme un défaut');
+    verifie(is_array($ligne) && strpos($ligne['advice'], 'adresse') !== false,
+        'et elle dit quoi vérifier');
+
+    /* Elle a déjà répondu une fois : l'éteindre n'est plus une anomalie. */
+    cache::set('recalbox::vue::' . $eteinte->getId(), time() - 7200);
+    $ligne = null;
+    foreach (recalbox::health() as $l) {
+        if (strpos($l['test'], 'Zz éteinte') === 0) { $ligne = $l; }
+    }
+    verifie(is_array($ligne) && $ligne['state'] === true,
+        'une borne déjà vue, puis éteinte, ne met plus la santé au rouge');
+    verifie(is_array($ligne) && strpos($ligne['result'], 'Hors ligne') !== false
+        && strpos($ligne['result'], 'dernière fois') !== false,
+        'elle dit depuis quand elle est hors ligne');
+    verifie(is_array($ligne) && $ligne['advice'] === '',
+        'et ne conseille rien : il n\'y a rien à corriger');
+    cache::byKey('recalbox::vue::' . $eteinte->getId())->remove();
+    $eteinte->remove();
 } finally {
     $eq->remove();
     echo "\néquipements jetables supprimés\n";

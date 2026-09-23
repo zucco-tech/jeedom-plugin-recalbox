@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1
+
+- Discovery recognises a console by its API or its event bus, no longer only
+  by its web manager: a cabinet whose name doesn't say "recalbox" and whose
+  manager is disabled stayed invisible. The bus must speak Recalbox to
+  count — a home-automation MQTT broker is not a console.
+- The Health page no longer worries about a cabinet that is off: it says
+  since when it has been offline. Only a console never reached is still
+  flagged, with what to check.
+
 ## 1.3.0
 
 - The displayed game's sheet: its description, year and rating, read in one

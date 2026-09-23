@@ -7,6 +7,18 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.2
+
+- La détection demande au réseau qui est là, au lieu d'essayer deux cent
+  cinquante-quatre adresses : une question en multicast, trois secondes, et
+  les consoles répondent d'elles-mêmes. Le balayage reste en secours quand
+  rien ne s'annonce.
+- Une console dont le SSH est désactivé apparaît désormais dans la liste,
+  avec ce qu'il faut faire pour l'activer. Elle était reconnue, puis écartée
+  sans un mot.
+- Le nom d'une console peut aussi venir du DNS du réseau, quand elle ne le
+  diffuse pas elle-même.
+
 ## 1.3.1
 
 - La détection reconnaît une console par son API ou par son bus d'événements,

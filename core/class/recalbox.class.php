@@ -728,10 +728,21 @@ class recalbox extends eqLogic
      */
     public static function decouvrir($_avecBalayage = true)
     {
-        /* Le balayage d'abord : c'est lui qui trouve, et il ne coûte que
-           quelques secondes. Le mDNS ne sert que la console dont
-           l'utilisateur a déclaré un service, et une résolution de nom qui
-           échoue bloque cinq secondes pour rien. */
+        /* On demande d'abord au réseau qui est là : une question en
+           multicast, trois secondes, et les machines répondent
+           d'elles-mêmes. Il n'y a plus qu'à examiner celles qui se disent
+           ordinateurs — une poignée, au lieu de deux cent cinquante-quatre
+           adresses essayées à l'aveugle. */
+        $annoncees = self::annoncesReseau();
+        if (!empty($annoncees)) {
+            $ouverts = self::portsOuvertsSur($annoncees, array(22, 80, 81, 1883), 2.0);
+            $trouves = self::examiner($ouverts);
+            if (!empty($trouves)) {
+                return $trouves;
+            }
+        }
+        /* Rien ne s'est annoncé : le partage de fichiers est peut-être
+           éteint sur la console, ou le multicast ne passe pas. On balaie. */
         $trouves = $_avecBalayage ? self::scanReseau(self::sousReseauLocal()) : array();
         if (!empty($trouves)) {
             return $trouves;
@@ -882,6 +893,81 @@ class recalbox extends eqLogic
      *
      * Renvoie ip => nom, sans les machines restées muettes.
      */
+    /**
+     * Le nom que le résolveur du réseau donne à une adresse, sans domaine.
+     *
+     * « recalbox.home » devient « recalbox ». La résolution inverse est
+     * demandée après le balayage, et seulement pour les machines qui ont
+     * répondu : quelques adresses, pas deux cent cinquante.
+     */
+    /**
+     * Les machines qui s'annoncent d'elles-mêmes sur le réseau.
+     *
+     * Une question posée une fois en multicast, et chacune répond : pas
+     * besoin d'essayer deux cent cinquante-quatre adresses une par une.
+     * C'est le protocole dont Windows se sert pour trouver les partages de
+     * fichiers, et le partage de Recalbox y répond — en se déclarant
+     * « ordinateur », là où une caméra ou une imprimante se déclarent pour
+     * ce qu'elles sont.
+     */
+    private static function annoncesReseau($_attente = 3.0)
+    {
+        $socket = @stream_socket_server('udp://0.0.0.0:0', $errno, $errstr, STREAM_SERVER_BIND);
+        if (!$socket) {
+            return array();
+        }
+        $question = '<?xml version="1.0" encoding="utf-8"?>'
+            . '<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"'
+            . ' xmlns:wsa="http://schemas.xmlsoap.org/ws/2004/08/addressing"'
+            . ' xmlns:wsd="http://schemas.xmlsoap.org/ws/2005/04/discovery">'
+            . '<soap:Header><wsa:To>urn:schemas-xmlsoap-org:ws:2005:04:discovery</wsa:To>'
+            . '<wsa:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</wsa:Action>'
+            . '<wsa:MessageID>urn:uuid:' . self::uuid() . '</wsa:MessageID></soap:Header>'
+            . '<soap:Body><wsd:Probe/></soap:Body></soap:Envelope>';
+        @stream_socket_sendto($socket, $question, 0, '239.255.255.250:3702');
+
+        $machines = array();
+        $fin = microtime(true) + $_attente;
+        while (microtime(true) < $fin) {
+            $reste = $fin - microtime(true);
+            $lire = array($socket);
+            $ecrire = null;
+            $erreur = null;
+            if (@stream_select($lire, $ecrire, $erreur, 0, (int) max(1, $reste * 1e6)) < 1) {
+                continue;
+            }
+            $source = '';
+            $reponse = @stream_socket_recvfrom($socket, 65535, 0, $source);
+            if ($reponse === false || $source === '') {
+                continue;
+            }
+            $ip = explode(':', $source)[0];
+            /* Une caméra et une imprimante répondent aussi : elles disent ce
+               qu'elles sont, et ce n'est pas un ordinateur. */
+            if (stripos($reponse, 'Computer') !== false) {
+                $machines[$ip] = true;
+            }
+        }
+        @fclose($socket);
+        return array_keys($machines);
+    }
+
+    private static function uuid()
+    {
+        $o = bin2hex(random_bytes(16));
+        return sprintf('%s-%s-%s-%s-%s', substr($o, 0, 8), substr($o, 8, 4),
+            substr($o, 12, 4), substr($o, 16, 4), substr($o, 20, 12));
+    }
+
+    private static function nomDns($_ip)
+    {
+        $nom = @gethostbyaddr($_ip);
+        if ($nom === false || $nom === $_ip) {
+            return '';
+        }
+        return explode('.', $nom)[0];
+    }
+
     private static function nomsDiffuses($_ips, $_attente = 0.8)
     {
         if (empty($_ips)) {
@@ -1026,15 +1112,41 @@ class recalbox extends eqLogic
         /* Quatre portes plutôt qu'une : le manager web peut être désactivé,
            et une borne dont le nom ne dit pas « recalbox » — une borne
            d'arcade s'appelle rarement ainsi — passait alors inaperçue. */
-        $ouverts = self::portsOuverts($base, array(22, 80, 81, 1883));
+        /* Deux temps. Le SSH d'abord, sur toutes les adresses et sans
+           impatience : une console qui met deux secondes à répondre — cela
+           s'est vu — était manquée par un balayage trop pressé. Les autres
+           portes ensuite, seulement là où quelque chose a répondu. */
+        $ouverts = self::portsOuverts($base, array(22), 2.0, 100);
+        $autres = self::portsOuverts($base, array(80, 81, 1883), 1.5, 150);
+        foreach ($autres as $ip => $ports) {
+            foreach ($ports as $port => $vrai) {
+                $ouverts[$ip][$port] = $vrai;
+            }
+        }
+        return self::examiner($ouverts);
+    }
+
+    /**
+     * Ce que valent les machines trouvées : lesquelles sont des consoles.
+     */
+    private static function examiner($ouverts)
+    {
+        $connus = self::adressesConnues();
         /* Les noms sont demandés d'un coup : une question par machine, et une
            seule attente pour toutes les réponses. */
         $noms = self::nomsDiffuses(array_keys($ouverts));
+        /* Une console fraîchement installée ne diffuse pas forcément son nom
+           en NetBIOS : son partage de fichiers peut être éteint, et c'est
+           alors le DNS de la box qui la connaît. Sans cela, une Recalbox qui
+           n'a encore ni gestionnaire web ni bus d'événements n'a plus rien
+           qui la nomme. */
+        foreach (array_keys($ouverts) as $ip) {
+            if (($noms[$ip] ?? '') === '') {
+                $noms[$ip] = self::nomDns($ip);
+            }
+        }
         $trouves = array();
         foreach ($ouverts as $ip => $ports) {
-            if (!isset($ports[22])) {
-                continue;   // sans SSH, le plugin n'a rien à dire à la machine
-            }
             $nom = '';
             $certitude = isset($ports[81]) && self::apiRecalbox($ip);
             if (!$certitude && isset($ports[80])) {
@@ -1046,9 +1158,15 @@ class recalbox extends eqLogic
             if (!$certitude && isset($ports[1883]) && self::busRecalbox($ip)) {
                 $certitude = true;
             }
-            if (!$certitude && stripos($hote, 'recalbox') === false) {
-                continue;   // une machine avec SSH n'est pas une console
+            if (!$certitude && (!isset($ports[22]) || stripos($hote, 'recalbox') === false)) {
+                /* Ni gestionnaire, ni bus, ni nom qui la trahisse : rien ne
+                   dit que cette machine est une console. */
+                continue;
             }
+            /* Une console reconnue dont le SSH est fermé est tout de même
+               proposée : le plugin ne pourra rien en faire tant que le SSH
+               dort, et c'est précisément ce qu'il faut dire. La jeter en
+               silence laisserait croire que la console est introuvable. */
             $trouves[] = array(
                 'ip'      => $ip,
                 'hote'    => $hote,
@@ -1056,6 +1174,7 @@ class recalbox extends eqLogic
                 'titre'   => $nom,
                 'connu'   => isset($connus[$ip]) ? $connus[$ip] : '',
                 'certain' => $certitude,
+                'ssh'     => isset($ports[22]),
             );
         }
         usort($trouves, function ($a, $b) {
@@ -1065,17 +1184,29 @@ class recalbox extends eqLogic
     }
 
     /* Les ports ouverts d'un /24, testés tous en même temps. */
-    private static function portsOuverts($_base, $_ports)
+    private static function portsOuverts($_base, $_ports, $_attente = 0.5, $_lot = 200)
+    {
+        $ips = array();
+        for ($h = 1; $h <= 254; $h++) {
+            $ips[] = $_base . '.' . $h;
+        }
+        return self::portsOuvertsSur($ips, $_ports, $_attente, $_lot);
+    }
+
+    private static function portsOuvertsSur($_ips, $_ports, $_attente = 1.5, $_lot = 200)
     {
         $cibles = array();
-        for ($h = 1; $h <= 254; $h++) {
+        foreach ($_ips as $ip) {
             foreach ($_ports as $p) {
-                $cibles[] = array($_base . '.' . $h, $p);
+                $cibles[] = array($ip, $p);
             }
         }
         $ouverts = array();
-        $lot = 200;
-        $timeout = 0.5;
+        /* Trop de connexions lancées d'un coup et des machines répondent
+           trop tard pour être vues : des lots plus petits, attendus plus
+           longtemps, en trouvent davantage. */
+        $lot = $_lot;
+        $timeout = $_attente;
         for ($i = 0; $i < count($cibles); $i += $lot) {
             $pending = array();
             foreach (array_slice($cibles, $i, $lot) as $c) {
@@ -1203,7 +1334,7 @@ class recalbox extends eqLogic
             @fwrite($prise, chr(0x82) . chr(strlen($corps)) . $corps);
             /* Le sujet voyage en clair dans chaque publication : l'y trouver
                suffit, sans démonter le protocole. */
-            $fin = microtime(true) + 3;
+            $fin = microtime(true) + 2;
             $recu = '';
             while (microtime(true) < $fin && strlen($recu) < 8192) {
                 $bloc = @fread($prise, 2048);

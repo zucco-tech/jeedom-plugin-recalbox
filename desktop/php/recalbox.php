@@ -49,6 +49,7 @@ sendVarToJS('recalbox_aucune', count($eqLogics) === 0 ? 1 : 0);
   <!-- ====================== Recherche sur le réseau ====================== -->
   <div class="col-xs-12" id="recalbox-recherche" style="display:none;">
     <style>
+  .rb-sans-ssh { font-size: 11px; color: #e67e22; margin-top: 2px; }
       #recalbox-recherche .rb-panel{border:1px solid var(--border-color,#ddd);border-radius:4px;}
       #recalbox-recherche .rb-head{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border-color,#ddd);}
       #recalbox-recherche .rb-head h4{margin:0;font-weight:600;}

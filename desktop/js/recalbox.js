@@ -250,10 +250,19 @@ function afficherTrouves(trouves, rien) {
   $.each(trouves, function (i, c) {
     var tr = $('<tr>').addClass(c.connu ? 'connu' : '');
     var cocher = $('<input type="checkbox" class="rb-choix">').attr('data-hote', c.ip);
-    if (!c.connu) { cocher.prop('checked', true); }
+    /* Sans SSH, le plugin ne pourra rien demander à la console : on la
+       montre pour qu'on sache qu'elle est là, sans la cocher. */
+    var sansSsh = c.ssh === false;
+    if (!c.connu && !sansSsh) { cocher.prop('checked', true); }
+    if (sansSsh) { cocher.prop('disabled', true); }
     tr.append($('<td>').append(cocher));
     tr.append($('<td class="mono">').text(c.ip));
-    tr.append($('<td>').text(c.hote || (c.certain ? 'Recalbox' : '')));
+    var quoi = $('<td>').text(c.hote || (c.certain ? 'Recalbox' : ''));
+    if (sansSsh) {
+      quoi.append($('<div class="rb-sans-ssh">')
+        .text('{{SSH désactivé : activez-le sur la console, menu RÉGLAGES RÉSEAU}}'));
+    }
+    tr.append(quoi);
     var nom = $('<input type="text" class="form-control input-sm rb-nom">')
       .val(c.connu ? c.connu : (c.hote || c.nom));
     if (c.connu) { nom.prop('disabled', true); }

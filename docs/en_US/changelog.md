@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.2
+
+- Discovery asks the network who is there, instead of trying two hundred and
+  fifty-four addresses: one multicast question, three seconds, and the
+  consoles answer by themselves. Scanning remains as a fallback when nothing
+  announces itself.
+- A console with SSH disabled now shows up in the list, with what to do to
+  enable it. It used to be recognised, then dropped without a word.
+- A console's name can also come from the network's DNS, when it does not
+  broadcast one itself.
+
 ## 1.3.1
 
 - Discovery recognises a console by its API or its event bus, no longer only

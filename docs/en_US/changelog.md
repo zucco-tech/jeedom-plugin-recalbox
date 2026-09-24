@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.12
+
+- **LED colour**: asking for green lit up red. The All-in-One board's WS2812B
+  are wired green, red, blue, while their driver announces the opposite
+  order. The plugin corrected that misleading announcement when reading — it
+  is what gives the tile its true colours — but not when writing. Found by
+  trying the action on a real cabinet.
+
 ## 1.3.11
 
 - The **Box art** widget now follows the shape Jeedom gives its own: it set a

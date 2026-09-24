@@ -78,5 +78,29 @@ verifie(R.couleurs_leds(None) == {}, 'aucun relevé : rien à montrer')
 verifie(R.couleurs_leds(carte(p1_b1_1='pas des nombres'), 'red green blue') == {},
         'valeurs illisibles : rien à montrer')
 
+print('\n-- écrire une couleur, dans l’ordre où le matériel l’attend --')
+# La lecture corrige déjà l’annonce menteuse du pilote ; l’écriture doit le
+# faire aussi, sans quoi demander du vert allume du rouge. Mesuré sur la
+# borne le 12 septembre 2026, et c’est ce que fait son propre panneau.
+vert = R.ordre_leds_couleur('#00ff00')
+verifie('"red green blue"|"") sortie="255 0 0"' in vert,
+        'un pilote qui annonce « red green blue » reçoit le vert en tête')
+rouge = R.ordre_leds_couleur('#ff0000')
+verifie('"red green blue"|"") sortie="0 255 0"' in rouge,
+        'et le rouge en deuxième position')
+bleu = R.ordre_leds_couleur('0 0 255')
+verifie('"red green blue"|"") sortie="0 0 255"' in bleu,
+        'le bleu ne bouge pas, et « 0 0 255 » se lit comme « #0000ff »')
+verifie('green) sortie="$sortie 255"' in vert,
+        'un pilote qui annonce un autre ordre est cru sur parole')
+verifie(R.ordre_leds_couleur('#00ff00').count('%') == 0,
+        'le bloc ne garde aucun gabarit non rempli')
+for mauvais in ('', 'bleu', '1 2', '1 2 3 4'):
+    try:
+        R.ordre_leds_couleur(mauvais)
+        verifie(False, 'une couleur illisible doit être refusée : %r' % mauvais)
+    except RuntimeError:
+        verifie(True, 'couleur refusée : %r' % (mauvais or 'vide'))
+
 print('\n' + ('%d contrôle(s) en échec' % rates if rates else 'Tous les contrôles passent.'))
 sys.exit(1 if rates else 0)

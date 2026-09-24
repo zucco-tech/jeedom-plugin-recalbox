@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.12
+
+- **Couleur des LEDs** : demander du vert allumait du rouge. Les WS2812B de
+  la carte All-in-One sont câblées vert, rouge, bleu, alors que leur pilote
+  annonce l'ordre inverse. Le plugin corrigeait bien cette annonce menteuse
+  en lecture — c'est ce qui donne les couleurs réelles sur la tuile — mais
+  pas à l'écriture. Trouvé en essayant l'action sur une vraie borne.
+
 ## 1.3.11
 
 - Le widget **Jaquette** suit la forme que Jeedom donne aux siens : il posait

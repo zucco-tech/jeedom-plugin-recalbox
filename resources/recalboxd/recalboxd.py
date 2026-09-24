@@ -151,7 +151,29 @@ ORDRE_LEDS_COULEUR = r"""
         n=0
         for L in %(leds)s; do
             [ -w "$L/multi_intensity" ] || continue
-            echo "%(r)d %(v)d %(b)d" > "$L/multi_intensity"
+            # Chaque LED publie dans multi_index l'ordre où multi_intensity
+            # attend ses composantes. Le pilote All-in-One d'origine annonce
+            # « red green blue » alors que ses WS2812B sont câblées vert,
+            # rouge, bleu : cette annonce-là est connue pour mentir, et le
+            # panneau de la borne applique déjà la correction mesurée. Sans
+            # elle, une demande de vert allume du rouge.
+            ordre=$(cat "$L/multi_index" 2>/dev/null | tr -d '\r')
+            case "$ordre" in
+                "red green blue"|"") sortie="%(v)d %(r)d %(b)d" ;;
+                *)
+                    sortie=""
+                    for nom in $ordre; do
+                        case "$nom" in
+                            red)   sortie="$sortie %(r)d" ;;
+                            green) sortie="$sortie %(v)d" ;;
+                            blue)  sortie="$sortie %(b)d" ;;
+                            *)     sortie=""; break ;;
+                        esac
+                    done
+                    [ -z "$sortie" ] && sortie="%(v)d %(r)d %(b)d"
+                    ;;
+            esac
+            echo "$sortie" > "$L/multi_intensity"
             [ "$(cat "$L/brightness")" = "0" ] && echo 255 > "$L/brightness"
             n=$((n + 1))
         done

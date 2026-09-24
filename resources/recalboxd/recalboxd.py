@@ -1207,7 +1207,7 @@ def ordre_lancer_jeu(systeme, rom, racine=None):
         systeme = reste.split('/')[0] if '/' in reste else ''
     if not systeme:
         raise RuntimeError('système introuvable pour : %s' % rom)
-    return '''
+    return r'''
         [ -f %(rom)s ] || { echo "jeu introuvable"; exit 1; }
         if [ -x %(sk)s ]; then %(sk)s --emukill >/dev/null 2>&1; fi
         LANCEUR=$(command -v emulatorlauncher 2>/dev/null)
@@ -1219,13 +1219,65 @@ def ordre_lancer_jeu(systeme, rom, racine=None):
             done
         fi
         [ -z "$LANCEUR" ] && { echo "lanceur de jeux introuvable"; exit 1; }
+
+        # Recalbox 11 réclame l'émulateur et son core, en plus du système et
+        # du jeu : sans eux le lanceur répond son mode d'emploi et rien ne
+        # démarre. Le choix de l'utilisateur, dans recalbox.conf, passe
+        # d'abord ; à défaut on demande au frontend, qui tient la liste des
+        # systèmes et de leurs émulateurs.
+        CONF=/recalbox/share/system/recalbox.conf
+        EMU=$(sed -n "s/^%(sys_brut)s\.emulator=//p" "$CONF" 2>/dev/null | tail -1 | tr -d '\r')
+        CORE=$(sed -n "s/^%(sys_brut)s\.core=//p" "$CONF" 2>/dev/null | tail -1 | tr -d '\r')
+        if { [ -z "$EMU" ] || [ -z "$CORE" ]; } && command -v python3 >/dev/null 2>&1; then
+            DEFAUTS=$(JEEDOM_SYS=%(sys)s python3 - <<'__JEEDOM_PY'
+import json
+import os
+import urllib.request
+
+voulu = os.environ.get('JEEDOM_SYS') or ''
+try:
+    with urllib.request.urlopen('http://127.0.0.1:81/api/systems', timeout=4) as reponse:
+        systemes = json.loads(reponse.read().decode('utf-8', 'replace')).get('systems') or []
+except Exception:
+    systemes = []
+for systeme in systemes:
+    if systeme.get('name') != voulu:
+        continue
+    for choix in (systeme.get('emulators') or []):
+        if choix.get('emulator') and choix.get('core'):
+            print(choix['emulator'] + ' ' + choix['core'])
+            break
+    break
+__JEEDOM_PY
+)
+            [ -z "$EMU" ] && EMU=$(echo "$DEFAUTS" | cut -d' ' -f1)
+            [ -z "$CORE" ] && CORE=$(echo "$DEFAUTS" | cut -d' ' -f2)
+        fi
+        # Ces deux-là voyagent sans guillemets vers le lanceur : on n'y
+        # laisse passer que ce qu'un nom d'émulateur contient.
+        case "$EMU$CORE" in *[!A-Za-z0-9_.+-]*) EMU=""; CORE="" ;; esac
+        # Recalbox 9 et 10 se contentaient du système et du jeu : on ne les
+        # prive pas de lancement faute d'avoir trouvé l'émulateur. Si le
+        # lanceur en exige un, il le dira, et on le rapportera.
+        SUPPL=""
+        [ -n "$EMU" ] && [ -n "$CORE" ] && SUPPL="-emulator $EMU -core $CORE"
+
         command -v setsid >/dev/null 2>&1 && DETACHE=setsid || DETACHE=
+        : > /tmp/jeedom-recalbox-lancement.log
         # Pas de sh -c ici : le chemin du jeu vient de l'utilisateur, et une
         # seconde traversée du shell y ferait vivre un $(...) ou un backtick.
-        nohup $DETACHE $LANCEUR -system %(sys)s -rom %(rom)s \
+        nohup $DETACHE $LANCEUR -system %(sys)s -rom %(rom)s $SUPPL \
             >/tmp/jeedom-recalbox-lancement.log 2>&1 &
-        echo "lancement demandé"
-    ''' % {'sk': SWISSKNIFE, 'sys': shlex.quote(systeme), 'rom': shlex.quote(rom)}
+        # Le lanceur rend la main aussitôt : on lui laisse le temps de
+        # refuser, plutôt que d'annoncer un lancement qui n'a pas eu lieu.
+        sleep 2
+        if grep -q "^Error:" /tmp/jeedom-recalbox-lancement.log 2>/dev/null; then
+            head -1 /tmp/jeedom-recalbox-lancement.log
+            exit 1
+        fi
+        echo "lancement demandé${SUPPL:+ : $EMU/$CORE}"
+    ''' % {'sk': SWISSKNIFE, 'sys': shlex.quote(systeme), 'sys_brut': systeme,
+           'rom': shlex.quote(rom)}
 
 
 # ---------------------------------------------------------------------------

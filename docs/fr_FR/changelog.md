@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.14
+
+- **Lancer un jeu** fonctionne de nouveau sur Recalbox 11. Son lanceur exige
+  désormais l'émulateur et son core, en plus du système et du jeu : sans eux
+  il répond son mode d'emploi et rien ne démarre. Le plugin prend le choix
+  de l'utilisateur dans `recalbox.conf`, ou demande au frontend la liste de
+  ses systèmes. Les Recalbox plus anciennes, qui s'en passaient, continuent
+  de se lancer sans.
+- L'ordre annonçait « lancement demandé » sans rien vérifier. Il laisse
+  maintenant au lanceur le temps de refuser, et rapporte son refus.
+
 ## 1.3.13
 
 - **Quitter le jeu** referme aussi Kodi. Le lanceur de Recalbox ne vise que

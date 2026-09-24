@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.14
+
+- **Launching a game** works again on Recalbox 11. Its launcher now requires
+  the emulator and its core on top of the system and the game: without them
+  it prints its usage and nothing starts. The plugin takes the user's choice
+  from `recalbox.conf`, or asks the frontend for its list of systems. Older
+  Recalbox versions, which did without, still launch without them.
+- The command reported "launch requested" without checking anything. It now
+  gives the launcher time to refuse, and reports the refusal.
+
 ## 1.3.13
 
 - **Quit game** now also closes Kodi. Recalbox's launcher only targets

@@ -223,6 +223,52 @@ d'essai, donc rien à éprouver pour l'instant.
 
 ---
 
+### Le logo du système — fait le 24 septembre 2026
+
+Venu d'un essai sur la borne : dans les menus, la tuile restait vide. Deux
+choses s'y cachaient.
+
+La première est une **mauvaise lecture des annonces du frontend**. En
+parcourant une liste, il n'en émet pas une mais deux, en alternance :
+`gamelistbrowsing`, qui décrit le jeu pointé, et `systembrowsing`, qui ne
+décrit rien. Le démon réécrivait tous les champs du jeu à chaque annonce, si
+bien que la seconde effaçait, dans la même seconde, la boîte que la première
+venait d'afficher. Le journal le montrait sans ambiguïté :
+
+```
+04:54:56  événement gamelistbrowsing (MSU1)
+04:54:56  événement systembrowsing ()
+04:54:56  événement gamelistbrowsing (MSU1)
+```
+
+Une annonce qui ne parle pas d'un jeu ne touche plus aux champs du jeu.
+
+La seconde est qu'**un menu n'a pas de jaquette à montrer** : dans le
+carrousel et dans les systèmes virtuels, aucun jeu n'est sélectionné. La
+tuile y affiche désormais le logo du système.
+
+Trouver ce logo a demandé de regarder comment le frontend s'y prend. Les
+motifs de chemin de son binaire le disent :
+
+```
+/recalbox/system/resources/logos/%SYSTEM%.svg
+…/data/arts/systems_assets/%SYSTEM%-%REGION%-%FILE%
+…/data/arts/systems_assets/%SYSTEM%-%FILE%
+```
+
+Le thème passe en premier — c'est l'illustration de la console, celle qu'on
+reconnaît d'un système physique — et le dossier de logos de Recalbox comble
+ce qu'il laisse vide. Le partage compte : `recalbox-next` ne dessine que six
+des quarante fabricants d'arcade, là où le dossier officiel en tient trois
+cent seize, systèmes virtuels compris. Une première version prenait les
+logos officiels d'abord ; elle couvrait bien les sous-menus d'arcade, mais
+remplaçait la SNES dessinée par son logo seul — l'ordre a été inversé.
+
+Le relais d'images a suivi : il sait servir du SVG, et lire hors du partage,
+sous `/recalbox/system/resources/logos` et sous les thèmes installés.
+
+---
+
 ## Ce que faisaient les scripts d'avant le plugin
 
 Trois scripts pilotaient la borne depuis Jeedom avant que ce plugin existe.

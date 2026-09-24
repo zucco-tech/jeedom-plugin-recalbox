@@ -5,7 +5,9 @@ Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
 
 - **Ce qui se passe sur la console** : le système et le jeu en cours, sa
   boîte, son genre, son éditeur, l'émulateur, la musique des menus, l'état
-  du frontend, la veille.
+  du frontend, la veille. Dans les menus, où aucun jeu n'est sélectionné,
+  la tuile montre le logo du système parcouru — systèmes virtuels et
+  sous-menus d'arcade compris.
 - **L'état de la machine** : température, charge CPU, mémoire, espace libre,
   temps de fonctionnement, version de Recalbox, adresse IP, et ce que le
   Raspberry Pi dit de son alimentation — la panne la plus courante d'une

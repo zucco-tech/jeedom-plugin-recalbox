@@ -416,6 +416,57 @@ The plugin removes that script by itself as soon as it can do without it. The
 **Real-time events** if you would rather Jeedom stuck to its polls: the script
 is then removed as well.
 
+# The tile's images
+
+The tile shows a picture of what is on screen: the box art of the highlighted
+game, or the system logo when no game is highlighted. Both live on the
+console — the plugin fetches nothing from the internet.
+
+## The game's box art
+
+Every announcement from the frontend carries the path to the game's box,
+`BoxPath`, falling back to its screenshot. Jeedom only receives the path, not
+the file: when the browser draws the tile, it asks
+`core/php/recalbox.image.php` for the image, which has the daemon read it
+over SFTP and drops it in Jeedom's temporary folder. Twelve images per
+console are kept, the oldest are dropped. Expect about a hundred
+milliseconds for a box that has to be fetched, and nothing at all for one
+already there.
+
+Clicking the box opens the game's full sheet.
+
+## The system logo
+
+In the system carousel, and inside virtual systems — Favorites, All games,
+Last played, the arcade manufacturers — no game is selected, so there is no
+box to show. The tile then displays the system logo, where the box usually
+goes.
+
+The plugin looks for it where the frontend looks itself, in this order:
+
+1. **The theme in use**, under `data/arts/systems_assets`: the system logo,
+   then the console artwork, picked by region and language just as
+   EmulationStation does — `snes-eu-console.svg`, `favorites-logo-fr.svg`.
+   That is what you recognise a physical system by.
+2. **The logos Recalbox keeps apart**, in
+   `/recalbox/system/resources/logos`: three hundred and sixteen systems,
+   where a theme only draws some of them. Of the forty or so arcade
+   manufacturers, `recalbox-next` covers six; the rest come from here.
+3. **The carousel icon**, for want of anything better.
+
+The logo is only looked up when the system changes, then remembered: moving
+through the carousel costs one lookup per system, and nothing at all the
+second time round.
+
+## Why browsing announces two things
+
+While moving through its lists, the frontend emits not one event but two,
+alternating: `gamelistbrowsing`, which says everything about the highlighted
+game, and `systembrowsing`, which says nothing about it. The plugin does not
+let the second wipe what the first has just learned — otherwise the box art
+would vanish the moment it appeared. It only serves to follow the system
+being browsed.
+
 # Security
 
 - The SSH password is **encrypted** in Jeedom's database.
@@ -467,7 +518,8 @@ panel's colours, and have not been run on a machine in use.
 ## Seen working on the cabinet
 
 Console discovery, polling and reconnection, game and box art, genre,
-publisher, description, the game being played, temperature and load, the
+publisher, description, the game being played, the system logo in the menus,
+the virtual systems and the arcade sub-menus, temperature and load, the
 Pi's power supply, network, plugged gamepads, library count, real button
 colours, menu music, Recalbox challenges, RetroAchievements, events taken
 straight from the bus, removal of the relay once it became useless, the

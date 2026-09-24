@@ -428,6 +428,56 @@ bouton **Réinstaller** le réécrit et le relance sans attendre. Décochez
 **Événements en temps réel** si vous préférez que Jeedom s'en tienne à ses
 relevés : le script est alors retiré, lui aussi.
 
+# Les images de la tuile
+
+La tuile montre une image de ce qui est à l'écran : la boîte du jeu pointé,
+ou le logo du système quand aucun jeu ne l'est. Les deux vivent sur la
+console — le plugin ne va rien chercher sur Internet.
+
+## La boîte du jeu
+
+Chaque annonce du frontend porte le chemin de la boîte du jeu, `BoxPath`, et
+à défaut celui de sa capture d'écran. Jeedom n'en reçoit que le chemin, pas
+le fichier : quand le navigateur affiche la tuile, il demande l'image à
+`core/php/recalbox.image.php`, qui la fait lire par le démon en SFTP et la
+dépose dans le dossier temporaire de Jeedom. Douze images par console y
+restent, les plus anciennes s'effacent. Comptez une centaine de
+millisecondes pour une boîte qu'il faut aller chercher, rien du tout pour
+celles qui y sont déjà.
+
+Cliquer sur la boîte ouvre la fiche complète du jeu.
+
+## Le logo du système
+
+Dans le carrousel des menus, et dans les systèmes virtuels — Favoris, Tous
+les jeux, Derniers joués, les fabricants d'arcade —, aucun jeu n'est
+sélectionné, donc il n'y a pas de boîte à montrer. La tuile affiche alors le
+logo du système, là où se trouve d'ordinaire la boîte.
+
+Le plugin le cherche où le frontend le cherche lui-même, dans cet ordre :
+
+1. **Le thème en service**, sous `data/arts/systems_assets` : le logo du
+   système, puis l'illustration de la console, déclinée par région et par
+   langue comme EmulationStation le fait — `snes-eu-console.svg`,
+   `favorites-logo-fr.svg`. C'est ce qu'on reconnaît d'un système physique.
+2. **Les logos que Recalbox tient à part**, dans
+   `/recalbox/system/resources/logos` : trois cent seize systèmes, là où un
+   thème n'en dessine qu'une partie. Sur la quarantaine de fabricants
+   d'arcade, `recalbox-next` n'en couvre que six ; les autres viennent de là.
+3. **L'icône du carrousel**, faute de mieux.
+
+Le logo n'est cherché qu'au changement de système, puis retenu : parcourir le
+carrousel ne coûte qu'une lecture par système, et rien du tout au second
+passage.
+
+## Pourquoi un survol annonce deux choses
+
+En parcourant ses listes, le frontend n'émet pas un événement mais deux, en
+alternance : `gamelistbrowsing`, qui dit tout du jeu pointé, et
+`systembrowsing`, qui ne dit rien de lui. Le plugin ne laisse pas la seconde
+effacer ce que la première vient d'apprendre — sans quoi la boîte
+disparaîtrait aussitôt affichée. Elle ne sert qu'à suivre le système survolé.
+
 # Sécurité
 
 - Le mot de passe SSH est **chiffré** dans la base de Jeedom.
@@ -504,7 +554,8 @@ couleurs d'un panneau, et n'ont pas été lancées sur une machine en service.
 ## Vu fonctionner sur la borne
 
 Détection des consoles, relevés et reconnexion, jeu et jaquette de boîte,
-genre, éditeur, description, jeu de la partie, température et charge,
+genre, éditeur, description, jeu de la partie, logo du système dans les
+menus, les systèmes virtuels et les sous-menus d'arcade, température et charge,
 alimentation du Pi, réseau, manettes branchées, comptage de la ludothèque,
 couleurs réelles des touches, musique des menus, challenges Recalbox, défis
 RetroAchievements, événements pris directement sur le bus, retrait du relais

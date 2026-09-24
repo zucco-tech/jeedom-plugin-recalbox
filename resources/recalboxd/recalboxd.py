@@ -292,6 +292,12 @@ THEME=$(lire 'emulationstation\.theme\.folder'); [ -n "$THEME" ] || THEME=recalb
 REGION=$(lire 'emulationstation\.theme\.region'); [ -n "$REGION" ] || REGION=eu
 LANGUE=$(lire 'system\.language'); LANGUE=$(echo "${LANGUE%%_*}" | tr 'A-Z' 'a-z')
 [ -n "$LANGUE" ] || LANGUE=en
+# Recalbox tient ses propres logos de systèmes, et le frontend les cherche là
+# en premier : trois cent seize fichiers, un par système, fabricants d'arcade
+# et systèmes virtuels compris. Les thèmes, eux, n'en couvrent qu'une partie.
+if [ -f "/recalbox/system/resources/logos/$SYS.svg" ]; then
+  echo "/recalbox/system/resources/logos/$SYS.svg"; exit 0
+fi
 for BASE in /recalbox/share/themes \
             /recalbox/share/system/.emulationstation/themes \
             /recalbox/share_init/system/.emulationstation/themes; do
@@ -449,8 +455,10 @@ MEMOIRE_FICHES = 300
 # tous en mémoire coûte quelques kilo-octets et épargne autant d'allers-retours.
 MEMOIRE_LOGOS = 250
 
-# Les thèmes livrés avec Recalbox vivent hors du partage : les logos des
-# systèmes s'y trouvent, et le relais doit pouvoir les lire.
+# Les logos des systèmes vivent hors du partage — dans le dossier que le
+# frontend interroge, et dans les thèmes livrés avec Recalbox : le relais doit
+# pouvoir lire les deux.
+LOGOS_RECALBOX = '/recalbox/system/resources/logos/'
 THEMES_INSTALLES = '/recalbox/share_init/system/.emulationstation/themes/'
 
 # Ce qu'un événement du frontend renseigne à lui seul.
@@ -1785,9 +1793,12 @@ class Console:
         fois par système suffit, un thème n'en gagne pas en cours de route.
         """
         systeme = (systeme_id or '').strip()
-        # Le nom part dans un shell : il ne doit rien contenir d'autre que ce
-        # qu'un identifiant de système porte.
-        if not systeme or not re.match(r'^[a-z0-9._+-]{1,40}$', systeme):
+        # Le nom part dans un shell — protégé par shlex.quote, mais on refuse
+        # tout de même ce qu'un identifiant de système ne porte jamais : une
+        # barre oblique, une espace, un caractère de commande. Certains en
+        # portent d'autres — « arcade-manufacturer-data—east » a un tiret
+        # cadratin —, et les écarter leur coûterait leur logo.
+        if not systeme or len(systeme) > 64 or re.search(r'[\s/\\\x00-\x1f]', systeme):
             return ''
         if systeme in self.logos:
             return self.logos[systeme]
@@ -2273,7 +2284,8 @@ class Parc:
         """
         console = self.console(eq_id)
         chemin = str(chemin or '')
-        permis = ('/recalbox/share/', THEMES_INSTALLES, console.roms.rstrip('/') + '/')
+        permis = ('/recalbox/share/', LOGOS_RECALBOX, THEMES_INSTALLES,
+                  console.roms.rstrip('/') + '/')
         if not chemin.startswith(permis) or '/..' in chemin:
             raise RuntimeError('chemin d\'image refusé : %s' % chemin)
         with console.verrou:

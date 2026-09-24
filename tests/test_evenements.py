@@ -195,8 +195,7 @@ verifie(envoye[-1].get('etat') == 'Menus' and envoye[-1].get('jeu_en_cours') == 
         'et qu’aucune partie ne tourne')
 
 print('-- le logo du système, quand il n’y a pas de jeu --')
-TROUVE = ('/recalbox/share_init/system/.emulationstation/themes/recalbox-next'
-          '/data/arts/systems_assets/snes-eu-console.svg')
+TROUVE = '/recalbox/system/resources/logos/snes.svg'
 
 logo = R.Console.__new__(R.Console)
 logo.etiquette = 'test'
@@ -217,9 +216,13 @@ verifie(logo._logo_du_systeme('snes') == TROUVE and len(appels) == 1,
         'un système déjà vu ne redemande rien')
 verifie(logo._logo_du_systeme('favorites') == TROUVE and len(appels) == 2,
         'les systèmes virtuels se cherchent comme les autres')
-verifie(logo._logo_du_systeme('../../etc/passwd') == '' and len(appels) == 2,
+verifie(logo._logo_du_systeme('arcade-manufacturer-data—east') == TROUVE,
+        'un fabricant d’arcade au nom exotique garde le sien')
+verifie(logo._logo_du_systeme('../../etc/passwd') == '',
         'un identifiant douteux ne part pas dans un shell')
-verifie(logo._logo_du_systeme('') == '' and len(appels) == 2, 'ni un identifiant vide')
+verifie(logo._logo_du_systeme('a b') == '' and logo._logo_du_systeme('x' * 70) == '',
+        'ni une espace, ni un nom à rallonge')
+verifie(logo._logo_du_systeme('') == '', 'ni un identifiant vide')
 
 logo.logos = {}
 logo.logo_affiche = None

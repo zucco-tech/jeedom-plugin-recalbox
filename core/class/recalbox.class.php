@@ -1462,6 +1462,7 @@ class recalbox extends eqLogic
            viennent les logos des systèmes. Le démon refuse de toute façon le
            reste, mais autant ne pas le déranger pour rien. */
         $sousLePartage = strpos($chemin, '/recalbox/share/') === 0
+            || strpos($chemin, self::LOGOS_RECALBOX) === 0
             || strpos($chemin, self::THEMES_INSTALLES) === 0;
         if (!$sousLePartage || strpos($chemin, '/..') !== false) {
             return '';
@@ -1838,8 +1839,9 @@ class recalbox extends eqLogic
         'leds_systeme' => 'Couleurs dune console',
     );
 
-    /* Les thèmes livrés avec Recalbox vivent hors du partage : c'est là que
-       se trouvent les logos des systèmes, virtuels compris. */
+    /* Les logos des systèmes vivent hors du partage : dans le dossier que le
+       frontend interroge en premier, et dans les thèmes livrés avec Recalbox. */
+    const LOGOS_RECALBOX = '/recalbox/system/resources/logos/';
     const THEMES_INSTALLES = '/recalbox/share_init/system/.emulationstation/themes/';
 
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',

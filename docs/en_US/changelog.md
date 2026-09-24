@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.5
+
+- Arcade sub-menus now have their logo. The theme only covers six of the forty
+  or so manufacturers Recalbox offers, leaving Atari, Namco or Taito with no
+  image. The plugin now reads Recalbox's own logo folder — the one the
+  frontend itself looks at first, three hundred and sixteen systems — and only
+  falls back to the theme.
+
 ## 1.3.4
 
 - The tile now shows the system logo when no game is selected: while moving

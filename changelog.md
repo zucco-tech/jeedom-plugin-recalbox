@@ -7,6 +7,14 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.7
+
+- Une console qui ne répond pas pendant la recherche de son logo ne reste
+  plus sans image jusqu'au redémarrage du démon : l'échec n'est plus retenu
+  comme une réponse, et le relevé suivant redemande.
+- Sans jeu sélectionné, la tuile ne laisse plus de ligne vide au-dessus du
+  nom du système.
+
 ## 1.3.6
 
 - Les systèmes physiques retrouvent l'illustration de leur console. La

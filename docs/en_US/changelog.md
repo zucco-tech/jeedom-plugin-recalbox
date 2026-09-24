@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.7
+
+- A console that does not answer while its logo is looked up no longer stays
+  without an image until the daemon restarts: the failure is no longer kept as
+  an answer, and the next poll asks again.
+- With no game selected, the tile no longer leaves an empty line above the
+  system name.
+
 ## 1.3.6
 
 - Physical systems get their console artwork back. The previous version read

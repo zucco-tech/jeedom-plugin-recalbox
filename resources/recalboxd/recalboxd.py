@@ -294,7 +294,7 @@ LANGUE=$(lire 'system\.language'); LANGUE=$(echo "${LANGUE%%_*}" | tr 'A-Z' 'a-z
 [ -n "$LANGUE" ] || LANGUE=en
 BASES="/recalbox/share/themes
 /recalbox/share/system/.emulationstation/themes
-/recalbox/share_init/system/.emulationstation/themes"
+@THEMES@"
 
 # D'abord ce que le thème dessine : le logo du système, puis la console
 # elle-même — déclinée par région et par langue, comme le frontend le fait.
@@ -311,8 +311,8 @@ done
 # À défaut, les logos que Recalbox tient à part : trois cent seize systèmes,
 # fabricants d'arcade et systèmes virtuels compris, là où un thème n'en
 # dessine qu'une poignée.
-if [ -f "/recalbox/system/resources/logos/$SYS.svg" ]; then
-  echo "/recalbox/system/resources/logos/$SYS.svg"; exit 0
+if [ -f "@LOGOS@$SYS.svg" ]; then
+  echo "@LOGOS@$SYS.svg"; exit 0
 fi
 
 # En dernier ressort, l'icône du carrousel : petite et monochrome, mais mieux
@@ -461,9 +461,10 @@ echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 # dizaines de milliers, mais le défilement des clips repasse sur les mêmes.
 MEMOIRE_FICHES = 300
 
-# Un thème couvre moins de deux cents systèmes, virtuels compris : les garder
-# tous en mémoire coûte quelques kilo-octets et épargne autant d'allers-retours.
-MEMOIRE_LOGOS = 250
+# Recalbox tient trois cent seize logos, fabricants d'arcade et systèmes
+# virtuels compris. Les garder tous en mémoire coûte quelques kilo-octets et
+# épargne autant d'allers-retours ; la marge couvre les thèmes plus fournis.
+MEMOIRE_LOGOS = 500
 
 # Les logos des systèmes vivent hors du partage — dans le dossier que le
 # frontend interroge, et dans les thèmes livrés avec Recalbox : le relais doit
@@ -1794,13 +1795,17 @@ class Console:
         return {}
 
     def _logo_du_systeme(self, systeme_id):
-        """Le logo du système affiché, cherché dans le thème de la console.
+        """Le logo du système affiché, cherché sur la console.
 
         Le carrousel des menus et les systèmes virtuels — Favoris, Tous les
         jeux, Derniers joués — n'ont pas de jaquette à montrer : c'est leur
-        logo qu'on attend à la place. Il vit dans le thème, sous un nom qui
-        dépend du système, de la région et de la langue ; le chercher une
-        fois par système suffit, un thème n'en gagne pas en cours de route.
+        logo qu'on attend à la place. Il vient du thème, sous un nom qui
+        dépend du système, de la région et de la langue, ou du dossier de
+        logos de Recalbox quand le thème ne dessine pas ce système-là.
+
+        Renvoie le chemin trouvé, une chaîne vide si ce système n'a pas de
+        logo, ou None si la console n'a pas répondu — le premier cas se
+        retient, le second se redemandera.
         """
         systeme = (systeme_id or '').strip()
         # Le nom part dans un shell — protégé par shlex.quote, mais on refuse
@@ -1812,14 +1817,18 @@ class Console:
             return ''
         if systeme in self.logos:
             return self.logos[systeme]
-        commande = 'export JEEDOM_SYSTEME=%s\n%s' % (shlex.quote(systeme), LOGO)
+        bloc = LOGO.replace('@LOGOS@', LOGOS_RECALBOX) \
+                   .replace('@THEMES@', THEMES_INSTALLES.rstrip('/'))
+        commande = 'export JEEDOM_SYSTEME=%s\n%s' % (shlex.quote(systeme), bloc)
         try:
             code, sortie = self.executer_shell(commande, timeout=30)
         except Exception as exc:
             log.debug('%s : logo du système — %s', self.etiquette, exc)
-            return ''
-        chemin = (sortie or '').strip().split('\n')[0].strip() if code == 0 else ''
-        if not chemin.startswith('/') or '\n' in chemin:
+            return None
+        if code != 0:
+            return None
+        chemin = (sortie or '').strip().split('\n')[0].strip()
+        if not chemin.startswith('/'):
             chemin = ''
         if len(self.logos) >= MEMOIRE_LOGOS:
             self.logos.pop(next(iter(self.logos)))
@@ -1831,8 +1840,13 @@ class Console:
         systeme = valeurs.get('systeme_id')
         if systeme is None or systeme == self.logo_affiche:
             return
+        logo = self._logo_du_systeme(systeme)
+        if logo is None:
+            # La console n'a pas répondu : ne pas figer là-dessus, le relevé
+            # suivant redemandera.
+            return
         self.logo_affiche = systeme
-        valeurs['systeme_logo'] = self._logo_du_systeme(systeme)
+        valeurs['systeme_logo'] = logo
 
     def _suivre_la_fiche(self, valeurs, etat_es):
         """La description suit le jeu que la tuile montre.

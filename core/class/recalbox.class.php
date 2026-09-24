@@ -1678,7 +1678,8 @@ class recalbox extends eqLogic
        existent, mais ne s'affichent pas. */
     private function discrete($_logical)
     {
-        return in_array($_logical, array('systeme_id', 'systeme_logo', 'core', 'chemin_rom', 'uptime', 'commande'));
+        return in_array($_logical, array('systeme_id', 'systeme_logo', 'core',
+            'chemin_rom', 'uptime', 'commande'));
     }
 
     private function creerCommande($_type, $_logical, $_def, $_ordre)
@@ -1845,7 +1846,8 @@ class recalbox extends eqLogic
     const THEMES_INSTALLES = '/recalbox/share_init/system/.emulationstation/themes/';
 
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
-        'emulateur', 'core', 'image', 'systeme_logo', 'volume', 'temperature', 'cpu', 'disque_libre',
+        'emulateur', 'core', 'image', 'systeme_logo', 'volume', 'temperature', 'cpu',
+        'disque_libre',
         'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise', 'leds_couleurs',
         'musique_titre', 'jeu_genre', 'jeu_joueurs', 'jeu_description', 'jeu_annee',
         'jeu_note', 'alimentation',

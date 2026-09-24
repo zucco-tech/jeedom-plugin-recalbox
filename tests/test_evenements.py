@@ -237,6 +237,30 @@ logo._suivre_le_logo(valeurs)
 verifie('systeme_logo' not in valeurs,
         'un relevé qui ne parle pas du système n’efface pas le logo')
 
+print('-- une console muette ne fige pas le logo --')
+muette = R.Console.__new__(R.Console)
+muette.etiquette = 'test'
+muette.logos = {}
+muette.logo_affiche = None
+muette.executer_shell = lambda commande, timeout=0: (1, '')
+verifie(muette._logo_du_systeme('snes') is None,
+        'un shell en échec ne répond pas « pas de logo »')
+
+
+def shell_casse(commande, timeout=0):
+    raise OSError('console hors ligne')
+
+
+muette.executer_shell = shell_casse
+verifie(muette._logo_du_systeme('snes') is None, 'une console injoignable non plus')
+valeurs = {'systeme_id': 'snes'}
+muette._suivre_le_logo(valeurs)
+verifie('systeme_logo' not in valeurs and muette.logo_affiche is None,
+        'et le relevé suivant redemandera, au lieu de rester sans logo')
+muette.executer_shell = faux_shell
+muette._suivre_le_logo(valeurs)
+verifie(valeurs.get('systeme_logo') == TROUVE, 'ce qu’il fait dès qu’elle répond')
+
 print()
 print('Échecs : %d' % rates)
 sys.exit(1 if rates else 0)

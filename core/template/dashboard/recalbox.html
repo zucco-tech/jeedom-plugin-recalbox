@@ -231,7 +231,9 @@
         el('bloc_message').text(enLigne ? v.l_aucun_jeu : v.l_console_eteinte);
 
         if (aMontrer) {
-          el('jeu').text(aUnJeu ? v.jeu : '');
+          /* Sans jeu, pas de titre : la ligne se retire plutôt que de
+             laisser un blanc au-dessus du nom du système. */
+          el('jeu').text(aUnJeu ? v.jeu : '').toggleClass('rb-cache', !aUnJeu);
           el('emulateur').text(aUnJeu
             ? [v.emulateur, v.core].filter(Boolean).join(' · ') : '');
           var jaquette = el('jaquette');

@@ -2038,19 +2038,6 @@ class recalbox extends eqLogic
 
 class recalboxCmd extends cmd
 {
-    /* Le gabarit de la jaquette a besoin de l'équipement pour aller chercher
-       l'image : ce n'est pas un tag connu du coeur, on le remplace nous-mêmes
-       après le rendu. */
-    public function toHtml($_version = 'dashboard', $_options = '')
-    {
-        $html = parent::toHtml($_version, $_options);
-        if ($this->getLogicalId() === 'image') {
-            $eqLogic = $this->getEqLogic();
-            $html = str_replace('#eqId#', is_object($eqLogic) ? (string) $eqLogic->getId() : '', $html);
-        }
-        return $html;
-    }
-
     public function execute($_options = array())
     {
         if ($this->getType() != 'action') {

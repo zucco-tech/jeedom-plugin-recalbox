@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.11
+
+- The **Box art** widget now follows the shape Jeedom gives its own: it set a
+  `style` attribute from a placeholder the core never fills, and it lacked the
+  equipment id the other widgets carry. It no longer needs the home-made
+  placeholder the plugin substituted afterwards, nor the code that did it.
+
 ## 1.3.10
 
 A review of possible conflicts with other plugins.

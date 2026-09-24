@@ -7,6 +7,14 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.11
+
+- Le widget **Jaquette** suit la forme que Jeedom donne aux siens : il posait
+  un attribut `style` sur un marqueur que le coeur ne remplit pas, et il lui
+  manquait l'identifiant de l'équipement que les autres widgets portent. Il
+  n'a du coup plus besoin du marqueur maison que le plugin remplaçait
+  lui-même après coup, ni du bout de code qui s'en chargeait.
+
 ## 1.3.10
 
 Revue des conflits possibles avec les autres plugins.

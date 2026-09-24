@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.17
+
+- A failed connection explains why, in French or English depending on Jeedom,
+  instead of echoing the SSH library's error. "Authentication failed." becomes
+  "The console refused the password. The root account's password is shown
+  under NETWORK SETTINGS, on the console." Same for an unknown name, a console
+  that does not answer, and a changed SSH fingerprint.
+
 ## 1.3.16
 
 - The daemon moves to a free port by itself when its own is already taken. It

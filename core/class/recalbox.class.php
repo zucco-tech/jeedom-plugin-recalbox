@@ -687,9 +687,32 @@ class recalbox extends eqLogic
             return false;
         }
         if (empty($reponse['ok']) && $_exception) {
-            throw new Exception($reponse['erreur'] ?? __('Ordre refusé par le démon', __FILE__));
+            throw new Exception(self::raison($reponse));
         }
         return $reponse;
+    }
+
+    /**
+     * Pourquoi le démon a refusé, dans la langue de Jeedom.
+     *
+     * Il écrit ses messages en français — c'est ce qu'on lit dans son
+     * journal — et fait voyager un code à côté pour les raisons qu'un
+     * utilisateur rencontre vraiment. Le reste passe tel quel : mieux vaut
+     * une phrase en français qu'une phrase perdue.
+     */
+    private static function raison($_reponse)
+    {
+        switch ($_reponse['code'] ?? '') {
+            case 'ssh_motdepasse':
+                return __('Mot de passe refusé par la console. Celui du compte root s\'affiche dans RÉGLAGES RÉSEAU, sur la console.', __FILE__);
+            case 'ssh_injoignable':
+                return __('Aucune réponse sur le port SSH. La console est éteinte, ou son SSH n\'est pas activé : RÉGLAGES RÉSEAU, sur la console.', __FILE__);
+            case 'ssh_nom':
+                return __('Ce nom est introuvable sur le réseau. Vérifiez son orthographe, ou indiquez l\'adresse IP de la console.', __FILE__);
+            case 'ssh_empreinte':
+                return __('L\'empreinte SSH de la console a changé. Si elle a été réinstallée, utilisez « Oublier l\'empreinte » ; sinon, quelqu\'un répond à sa place.', __FILE__);
+        }
+        return (string) ($_reponse['erreur'] ?? __('Ordre refusé par le démon', __FILE__));
     }
 
     /* Le démon ne connaît que ce qu'on lui dit : la liste complète des

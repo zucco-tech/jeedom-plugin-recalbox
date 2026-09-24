@@ -1338,6 +1338,52 @@ class Jeedom:
 # Une console
 # ---------------------------------------------------------------------------
 
+# Ce qu'une connexion SSH qui n'aboutit pas doit dire à l'utilisateur.
+# Les bibliothèques répondent en anglais et par codes — « Authentication
+# failed. », « [Errno -2] Name or service not known ». Sur la page d'un
+# plugin, ce n'est pas une réponse : on nomme ce qui manque et où le
+# corriger. Ces phrases voyagent telles quelles jusqu'à Jeedom, qui sait les
+# traduire.
+ECHEC_EMPREINTE = ("L'empreinte SSH de la console a changé. Si elle a été "
+                   "réinstallée, utilisez « Oublier l'empreinte » ; sinon, "
+                   "quelqu'un répond à sa place.")
+ECHEC_MOTDEPASSE = ("Mot de passe refusé par la console. Celui du compte root "
+                    "s'affiche dans RÉGLAGES RÉSEAU, sur la console.")
+ECHEC_NOM = ("Ce nom est introuvable sur le réseau. Vérifiez son orthographe, "
+             "ou indiquez l'adresse IP de la console.")
+ECHEC_INJOIGNABLE = ("Aucune réponse sur le port SSH. La console est éteinte, "
+                     "ou son SSH n'est pas activé : RÉGLAGES RÉSEAU, sur la "
+                     "console.")
+
+
+class EchecConnexion(RuntimeError):
+    """Un échec de connexion, avec de quoi le redire dans une autre langue.
+
+    Le message part en français — c'est celui du journal du démon — et le
+    code voyage à côté, pour que Jeedom puisse afficher le sien.
+    """
+
+    def __init__(self, code, message):
+        RuntimeError.__init__(self, message)
+        self.code = code
+
+
+def message_connexion(exc):
+    """La raison d'un échec de connexion : un code, et la phrase qui va avec."""
+    if isinstance(exc, paramiko.BadHostKeyException):
+        return 'ssh_empreinte', ECHEC_EMPREINTE
+    if isinstance(exc, paramiko.AuthenticationException):
+        return 'ssh_motdepasse', ECHEC_MOTDEPASSE
+    texte = str(exc)
+    if isinstance(exc, socket.gaierror) or 'Name or service not known' in texte \
+            or 'Temporary failure in name resolution' in texte:
+        return 'ssh_nom', ECHEC_NOM
+    if isinstance(exc, (socket.timeout, ConnectionRefusedError, OSError)) \
+            or 'timed out' in texte or 'Unable to connect' in texte:
+        return 'ssh_injoignable', ECHEC_INJOIGNABLE
+    return '', texte
+
+
 class Console:
     """Un thread, une console, une connexion SSH tenue ouverte."""
 
@@ -1452,7 +1498,14 @@ class Console:
                 parametres['passphrase'] = self.motdepasse
         else:
             parametres['password'] = self.motdepasse
-        client.connect(**parametres)
+        try:
+            client.connect(**parametres)
+        except Exception as exc:
+            # On garde la raison d'origine dans le journal, et on ne rend à
+            # l'appelant que la phrase qu'il peut montrer.
+            log.debug('%s : connexion refusée (%s)', self.etiquette, exc)
+            code, phrase = message_connexion(exc)
+            raise EchecConnexion(code, phrase)
         transport = client.get_transport()
         if transport is not None:
             # Sans battement, une coupure réseau ne se voit qu'au relevé suivant,
@@ -2546,6 +2599,9 @@ def serveur_ordres(port, apikey, parc):
             except Exception as exc:
                 log.warning('ordre refusé : %s', exc)
                 reponse = {'ok': False, 'erreur': str(exc)}
+                # Certaines raisons ont un nom : Jeedom les dira dans sa langue.
+                if getattr(exc, 'code', ''):
+                    reponse['code'] = exc.code
             self.wfile.write((json.dumps(reponse) + '\n').encode('utf-8'))
 
     class Serveur(socketserver.ThreadingTCPServer):

@@ -83,4 +83,26 @@ assert not os.path.exists(pid), 'le fichier de pid est retiré en partant'
 journal = proc.stdout.read()
 assert 'démon arrêté' in journal, journal
 print('arrêt propre           : ok')
+# Ce qu'une connexion qui échoue raconte à l'utilisateur : une phrase, pas un
+# code d'erreur de bibliothèque, et un nom pour que Jeedom la traduise.
+sys.path.insert(0, os.path.join(SP, '..', 'resources', 'recalboxd'))
+import paramiko
+import recalboxd as R
+
+cas = (
+    (paramiko.AuthenticationException('Authentication failed.'), 'ssh_motdepasse', 'Mot de passe'),
+    (paramiko.BadHostKeyException('h', None, None), 'ssh_empreinte', 'empreinte SSH'),
+    (socket.gaierror(-2, 'Name or service not known'), 'ssh_nom', 'introuvable sur le réseau'),
+    (OSError('Unable to connect to port 22 on 192.168.1.222'), 'ssh_injoignable', 'port SSH'),
+    (socket.timeout('timed out'), 'ssh_injoignable', 'port SSH'),
+)
+for exception, code_attendu, extrait in cas:
+    code, phrase = R.message_connexion(exception)
+    assert code == code_attendu, (exception, code, code_attendu)
+    assert extrait in phrase, (exception, phrase)
+    assert 'Errno' not in phrase and 'failed' not in phrase, phrase
+code, phrase = R.message_connexion(ValueError('quelque chose d\'inattendu'))
+assert code == '' and 'inattendu' in phrase, (code, phrase)
+print("messages de connexion  : ok (%d cas nommés, le reste passe tel quel)" % len(cas))
+
 print('\nTous les contrôles passent.')

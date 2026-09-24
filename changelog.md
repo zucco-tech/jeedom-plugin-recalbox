@@ -7,6 +7,14 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.17
+
+- Une connexion qui échoue explique pourquoi, en français ou en anglais selon
+  Jeedom, au lieu de recopier l'erreur de la bibliothèque SSH. « Authentication
+  failed. » devient « Mot de passe refusé par la console. Celui du compte root
+  s'affiche dans RÉGLAGES RÉSEAU, sur la console. » Même chose pour un nom
+  introuvable, une console qui ne répond pas et une empreinte SSH qui a changé.
+
 ## 1.3.16
 
 - Le démon se range tout seul sur un port libre quand le sien est déjà pris.

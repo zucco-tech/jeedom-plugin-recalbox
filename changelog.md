@@ -7,6 +7,16 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.13
+
+- **Quitter le jeu** referme aussi Kodi. Le lanceur de Recalbox ne vise que
+  les émulateurs : une borne partie sur Kodi ne revenait aux menus que
+  manette en main, alors que le plugin propose le bouton qui l'y envoie.
+- **Allumer / Éteindre l'écran** annonçaient un succès sur une borne qui n'a
+  ni rétroéclairage pilotable ni `vcgencmd display_power` — le cas d'un
+  Raspberry Pi 5. Elles refusent maintenant en le disant, comme le réglage de
+  la luminosité le faisait déjà.
+
 ## 1.3.12
 
 - **Couleur des LEDs** : demander du vert allumait du rouge. Les WS2812B de

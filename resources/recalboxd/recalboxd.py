@@ -1035,8 +1035,14 @@ ORDRES = {
         (reboot || shutdown -r now) >/dev/null 2>&1 &
     ''',
     'quitter_jeu': '''
-        if [ -x %(sk)s ]; then %(sk)s --emukill; exit 0; fi
-        pkill -f '[e]mulatorlauncher'; pkill retroarch
+        if [ -x %(sk)s ]; then %(sk)s --emukill; fi
+        pkill -f '[e]mulatorlauncher'
+        pkill retroarch
+        # Kodi n'est pas un émulateur : le lanceur de Recalbox ne l'arrête
+        # pas. Sans cette ligne, une borne partie sur Kodi n'en revient que
+        # manette en main. Un SIGTERM le referme proprement, et le frontend,
+        # resté derrière, reprend la main tout seul.
+        pkill -TERM -x kodi.bin
         # N'avoir rien à arrêter n'est pas un échec : pkill sort en 1 quand il
         # ne tue personne, et l'ordre serait rapporté comme une erreur.
         exit 0
@@ -1089,13 +1095,27 @@ def ordre_luminosite(valeur):
 
 
 def ordre_ecran(allume):
-    """Extinction de l'écran : rétroéclairage d'abord, puis HDMI sur Pi."""
+    """Allumage ou extinction de l'écran : rétroéclairage d'abord, HDMI ensuite.
+
+    Toutes les bornes n'ont ni l'un ni l'autre : un Raspberry Pi 5 ne
+    connaît plus « vcgencmd display_power », et une borne d'arcade n'a pas
+    de rétroéclairage pilotable. Le dire vaut mieux que de rapporter un
+    succès qui n'a rien éteint — c'est déjà ce que fait le réglage de la
+    luminosité.
+    """
     return '''
+        fait=0
         BL=$(ls /sys/class/backlight 2>/dev/null | head -1)
-        [ -n "$BL" ] && echo %(bl)d > /sys/class/backlight/$BL/bl_power 2>/dev/null
-        if command -v vcgencmd >/dev/null 2>&1; then
-            vcgencmd display_power %(on)d >/dev/null 2>&1
+        if [ -n "$BL" ] && echo %(bl)d > "/sys/class/backlight/$BL/bl_power" 2>/dev/null; then
+            fait=1
         fi
+        if command -v vcgencmd >/dev/null 2>&1; then
+            # La commande répond « display_power=1 » quand elle est servie,
+            # et une erreur quand le micrologiciel ne la connaît pas.
+            reponse=$(vcgencmd display_power %(on)d 2>&1)
+            case "$reponse" in *display_power=*) fait=1 ;; esac
+        fi
+        [ "$fait" = "1" ] || { echo "cette borne n'a pas d'écran pilotable"; exit 1; }
         exit 0
     ''' % {'bl': 0 if allume else 4, 'on': 1 if allume else 0}
 

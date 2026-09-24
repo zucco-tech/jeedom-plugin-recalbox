@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.13
+
+- **Quit game** now also closes Kodi. Recalbox's launcher only targets
+  emulators: a cabinet sent to Kodi could only come back with a gamepad in
+  hand, even though the plugin offers the button that sends it there.
+- **Screen on / off** reported success on a cabinet with neither a
+  controllable backlight nor `vcgencmd display_power` — the case of a
+  Raspberry Pi 5. They now refuse and say so, as the brightness setting
+  already did.
+
 ## 1.3.12
 
 - **LED colour**: asking for green lit up red. The All-in-One board's WS2812B

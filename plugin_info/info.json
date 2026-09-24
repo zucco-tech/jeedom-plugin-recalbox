@@ -30,6 +30,6 @@
         "smart",
         "mobile"
     ],
-    "documentation": "https://github.com/zucco-tech/jeedom-plugin-recalbox/blob/beta/docs/#language#/index.md",
-    "changelog": "https://github.com/zucco-tech/jeedom-plugin-recalbox/blob/beta/docs/#language#/changelog.md"
+    "documentation": "https://github.com/zucco-tech/jeedom-plugin-recalbox/blob/stable/docs/#language#/index.md",
+    "changelog": "https://github.com/zucco-tech/jeedom-plugin-recalbox/blob/stable/docs/#language#/changelog.md"
 }

@@ -105,4 +105,32 @@ code, phrase = R.message_connexion(ValueError('quelque chose d\'inattendu'))
 assert code == '' and 'inattendu' in phrase, (code, phrase)
 print("messages de connexion  : ok (%d cas nommés, le reste passe tel quel)" % len(cas))
 
+# Un envoi refusé par Jeedom n'est pas un incident passager : régénérer la clé
+# d'API laisse le démon poster dans le vide. Il doit le dire fort, et une fois.
+import logging
+
+captures = []
+
+
+class Capture(logging.Handler):
+    def emit(self, enregistrement):
+        captures.append((enregistrement.levelno, enregistrement.getMessage()))
+
+
+R.log.addHandler(Capture())
+R.log.setLevel(logging.DEBUG)
+
+poste = R.Jeedom.__new__(R.Jeedom)
+poste.dernier_refus = 0
+poste._refus('non autorisé')
+assert captures and captures[-1][0] == logging.ERROR, captures[-1:]
+assert "clé d'API" in captures[-1][1], captures[-1][1]
+avant_second = len(captures)
+poste._refus('non autorisé')
+assert len(captures) == avant_second, 'le refus se répète trop vite'
+poste.dernier_refus -= 61
+poste._refus('erreur 500')
+assert captures[-1][0] == logging.ERROR and '500' in captures[-1][1], captures[-1]
+print("refus d'envoi          : ok (erreur, une fois par minute, cause nommée)")
+
 print('\nTous les contrôles passent.')

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.18
+
+- Regenerating Jeedom's API key no longer leaves the plugin silent with no
+  explanation. A running daemon keeps the old key, and its posts were rejected
+  silently: the plugin looked dead. Jeedom now shows a message — "restart the
+  daemon from the plugin page" — and the daemon logs an error, visible even at
+  the default log level. The message clears as soon as values come back.
+
 ## 1.3.17
 
 - A failed connection explains why, in French or English depending on Jeedom,

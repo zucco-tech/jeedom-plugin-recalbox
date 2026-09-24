@@ -52,9 +52,26 @@ if (isset($corps['event'])) {
 
 /* Les valeurs du démon, qui tourne sur ce serveur et porte la clé d'API. */
 if (!jeedom::apiAccess((string) ($corps['apikey'] ?? ''), 'recalbox')) {
+    /* Une clé refusée alors qu'on nous poste des valeurs, c'est le démon qui
+       tourne encore avec l'ancienne : régénérer la clé d'API ne le redémarre
+       pas. Sans ce signal il se ferait rejeter en silence, et le plugin
+       paraîtrait mort sans que rien ne l'explique. Une fois par heure suffit
+       à prévenir, et empêche qu'on remplisse le centre de messages depuis le
+       réseau. */
+    if (isset($corps['events'])
+            && (int) cache::byKey('recalbox::cle::refus')->getValue(0) < time() - 3600) {
+        cache::set('recalbox::cle::refus', time());
+        message::add('recalbox', __('Le démon utilise une clé d\'API que Jeedom refuse : relancez-le depuis la page du plugin. Elle a sans doute été régénérée depuis son démarrage.', __FILE__), '', 'cleApiPerimee');
+    }
     http_response_code(401);
     echo 'non autorisé';
     die();
+}
+
+/* Le démon s'est remis à parler : on retire l'avertissement. */
+if ((int) cache::byKey('recalbox::cle::refus')->getValue(0) > 0) {
+    cache::set('recalbox::cle::refus', 0);
+    message::removeAll('recalbox', 'cleApiPerimee');
 }
 
 foreach ($corps['events'] ?? array() as $evenement) {

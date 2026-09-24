@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.18
+
+- Régénérer la clé d'API de Jeedom ne rend plus le plugin muet sans
+  explication. Le démon qui tourne garde l'ancienne clé, et ses envois
+  étaient rejetés en silence : le plugin paraissait mort. Jeedom affiche
+  maintenant un message — « relancez le démon depuis la page du plugin » —
+  et le démon consigne une erreur, visible même au niveau de journal par
+  défaut. Le message disparaît dès que les valeurs reviennent.
+
 ## 1.3.17
 
 - Une connexion qui échoue explique pourquoi, en français ou en anglais selon

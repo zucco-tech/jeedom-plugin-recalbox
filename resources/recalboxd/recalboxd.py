@@ -1303,11 +1303,32 @@ class Jeedom:
         self.url = url
         self.apikey = apikey
         self.file = queue.Queue()
+        self.dernier_refus = 0
         threading.Thread(target=self._boucle, daemon=True, name='envoi').start()
 
     def signaler(self, eq_id, valeurs):
         if valeurs:
             self.file.put((eq_id, valeurs))
+
+    def _refus(self, retour):
+        """Jeedom a répondu autre chose que « ok » : ce n'est pas passager.
+
+        Une clé d'API régénérée pendant que le démon tourne le laisse poster
+        dans le vide indéfiniment, et le plugin paraît mort sans que rien ne
+        le dise. On le journalise en erreur — un avertissement ne se voit pas
+        au niveau par défaut — mais une fois par minute seulement, sans quoi
+        le journal ne contiendrait plus que cela.
+        """
+        maintenant = time.time()
+        if maintenant - self.dernier_refus < 60:
+            return
+        self.dernier_refus = maintenant
+        if 'autoris' in retour.lower():
+            log.error("Jeedom refuse la clé d'API du démon : elle a sans doute été "
+                      "régénérée depuis son démarrage. Relancez le démon depuis la "
+                      "page du plugin.")
+        else:
+            log.error('Jeedom a refusé les valeurs : %s', retour)
 
     def _boucle(self):
         while True:
@@ -1327,8 +1348,11 @@ class Jeedom:
                 with urllib.request.urlopen(req, timeout=10) as rep:
                     retour = rep.read(200).decode('utf-8', 'replace').strip()
                 if retour != 'ok':
-                    log.warning('Jeedom a répondu : %s', retour)
+                    self._refus(retour)
                 else:
+                    if self.dernier_refus:
+                        log.info('Jeedom accepte de nouveau les valeurs')
+                        self.dernier_refus = 0
                     log.debug('envoyé à Jeedom : %s', paquet)
             except Exception as exc:
                 log.error('impossible de joindre Jeedom (%s) : %s', self.url, exc)

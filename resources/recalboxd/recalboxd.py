@@ -292,25 +292,35 @@ THEME=$(lire 'emulationstation\.theme\.folder'); [ -n "$THEME" ] || THEME=recalb
 REGION=$(lire 'emulationstation\.theme\.region'); [ -n "$REGION" ] || REGION=eu
 LANGUE=$(lire 'system\.language'); LANGUE=$(echo "${LANGUE%%_*}" | tr 'A-Z' 'a-z')
 [ -n "$LANGUE" ] || LANGUE=en
-# Recalbox tient ses propres logos de systèmes, et le frontend les cherche là
-# en premier : trois cent seize fichiers, un par système, fabricants d'arcade
-# et systèmes virtuels compris. Les thèmes, eux, n'en couvrent qu'une partie.
+BASES="/recalbox/share/themes
+/recalbox/share/system/.emulationstation/themes
+/recalbox/share_init/system/.emulationstation/themes"
+
+# D'abord ce que le thème dessine : le logo du système, puis la console
+# elle-même — déclinée par région et par langue, comme le frontend le fait.
+# C'est ce qu'on reconnaît d'un système physique.
+for BASE in $BASES; do
+  A="$BASE/$THEME/data/arts/systems_assets"
+  [ -d "$A" ] || continue
+  for N in "$SYS-logo-$LANGUE.svg" "$SYS-logo.svg" "$SYS-$REGION-console.svg" \
+           "$SYS-console.svg" "$SYS-$REGION-game.svg" "$SYS-game.svg"; do
+    if [ -f "$A/$N" ]; then echo "$A/$N"; exit 0; fi
+  done
+done
+
+# À défaut, les logos que Recalbox tient à part : trois cent seize systèmes,
+# fabricants d'arcade et systèmes virtuels compris, là où un thème n'en
+# dessine qu'une poignée.
 if [ -f "/recalbox/system/resources/logos/$SYS.svg" ]; then
   echo "/recalbox/system/resources/logos/$SYS.svg"; exit 0
 fi
-for BASE in /recalbox/share/themes \
-            /recalbox/share/system/.emulationstation/themes \
-            /recalbox/share_init/system/.emulationstation/themes; do
+
+# En dernier ressort, l'icône du carrousel : petite et monochrome, mais mieux
+# qu'une place vide.
+for BASE in $BASES; do
   A="$BASE/$THEME/data/arts/systems_assets"
   [ -d "$A" ] || continue
-  # Du plus parlant au plus passe-partout : le logo du système, la photo de
-  # la console — déclinée par région quand le thème en tient plusieurs —
-  # puis l'icône du carrousel, que presque tous les systèmes ont.
-  for N in "$SYS-logo-$LANGUE.svg" "$SYS-logo.svg" "$SYS-$REGION-console.svg" \
-           "$SYS-console.svg" "$SYS-$REGION-game.svg" "$SYS-game.svg" \
-           "$SYS-icon_filled.svg"; do
-    if [ -f "$A/$N" ]; then echo "$A/$N"; exit 0; fi
-  done
+  if [ -f "$A/$SYS-icon_filled.svg" ]; then echo "$A/$SYS-icon_filled.svg"; exit 0; fi
   PREMIER=$(ls "$A" 2>/dev/null | grep "^$SYS-" | head -1)
   if [ -n "$PREMIER" ]; then echo "$A/$PREMIER"; exit 0; fi
 done

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.6
+
+- Les systèmes physiques retrouvent l'illustration de leur console. La
+  version précédente allait chercher les logos de Recalbox avant le thème,
+  et remplaçait la SNES dessinée par son logo seul. Le thème repasse en
+  premier ; les logos de Recalbox ne servent plus qu'à ce qu'il ne dessine
+  pas — les fabricants d'arcade, et les systèmes qui n'avaient qu'une icône
+  de carrousel.
+
 ## 1.3.5
 
 - Les sous-menus arcade ont leur logo. Le thème ne couvre que six fabricants

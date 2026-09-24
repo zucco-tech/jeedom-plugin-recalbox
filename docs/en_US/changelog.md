@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.6
+
+- Physical systems get their console artwork back. The previous version read
+  Recalbox's logo folder before the theme, replacing the drawn SNES with its
+  bare logo. The theme comes first again; Recalbox's logos now only fill what
+  it does not draw — the arcade manufacturers, and the systems that had
+  nothing but a carousel icon.
+
 ## 1.3.5
 
 - Arcade sub-menus now have their logo. The theme only covers six of the forty

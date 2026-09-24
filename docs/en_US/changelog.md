@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.16
+
+- The daemon moves to a free port by itself when its own is already taken. It
+  used to refuse to start and name the culprit, which was honest but left the
+  installation up to the user: a freshly installed plugin should work without
+  anyone picking a number for it. The new port is remembered, and the log says
+  which one.
+
 ## 1.3.15
 
 - A game launch that fails says so. On Recalbox 11 the frontend keeps the

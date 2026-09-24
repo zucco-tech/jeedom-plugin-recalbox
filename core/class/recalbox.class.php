@@ -204,6 +204,25 @@ class recalbox extends eqLogic
     }
 
     /**
+     * Le premier port libre à partir de celui-là, ou zéro s'il n'y en a pas.
+     *
+     * Un port occupé ne se voit qu'en essayant de s'y connecter : personne ne
+     * répond sur un port libre. On reste dans une plage étroite pour que le
+     * port du plugin demeure reconnaissable.
+     */
+    private static function portLibre($_depuis)
+    {
+        for ($port = max(1025, (int) $_depuis); $port < $_depuis + 50 && $port < 65536; $port++) {
+            $prise = @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
+            if ($prise === false) {
+                return $port;
+            }
+            fclose($prise);
+        }
+        return 0;
+    }
+
+    /**
      * L'adresse de Jeedom telle que les consoles la voient.
      *
      * Le relais posté sur la console appelle Jeedom par le réseau : une URL
@@ -308,17 +327,26 @@ class recalbox extends eqLogic
         }
 
         /* Le port des ordres peut être pris par un autre plugin : c'est arrivé
-           avec un démon qui écoutait déjà 55830. Sans ce contrôle, le nôtre
-           démarre, n'arrive pas à écouter, et Jeedom se contente d'annoncer
-           « impossible de démarrer » trente secondes plus tard. Nos propres
-           démons viennent d'être arrêtés : ce qui répond ici est étranger. */
+           avec un démon qui écoutait déjà celui qu'on voulait. Sans ce
+           contrôle, le nôtre démarre, n'arrive pas à écouter, et Jeedom se
+           contente d'annoncer « impossible de démarrer » trente secondes plus
+           tard. Nos propres démons viennent d'être arrêtés : ce qui répond
+           ici est étranger, et on va simplement se ranger à côté plutôt que
+           de renvoyer l'utilisateur dans la configuration. */
         $port = self::portDemon();
         $prise = @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
         if ($prise !== false) {
             fclose($prise);
-            throw new Exception(sprintf(
-                __('Le port %s est déjà occupé par un autre programme. Choisissez-en un autre dans la configuration du plugin.', __FILE__),
-                $port));
+            $libre = self::portLibre(self::PORT_DEFAUT);
+            if ($libre === 0) {
+                throw new Exception(sprintf(
+                    __('Le port %s est occupé, et aucun port voisin n\'est libre. Choisissez-en un autre dans la configuration du plugin.', __FILE__),
+                    $port));
+            }
+            config::save('socketport', $libre, 'recalbox');
+            log::add('recalbox', 'info', sprintf(
+                __('Le port %1$s était occupé : le démon prend le %2$s.', __FILE__), $port, $libre));
+            $port = $libre;
         }
 
         $chemin = '/plugins/recalbox/core/php/jeerecalbox.php';

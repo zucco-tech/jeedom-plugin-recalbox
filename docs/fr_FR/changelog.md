@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.16
+
+- Le démon se range tout seul sur un port libre quand le sien est déjà pris.
+  Il refusait de démarrer en nommant le coupable, ce qui était honnête mais
+  laissait l'installation à la charge de l'utilisateur : un plugin fraîchement
+  installé doit fonctionner sans qu'on aille lui choisir un numéro. Le
+  nouveau port est retenu, et le journal dit lequel.
+
 ## 1.3.15
 
 - Un lancement de jeu qui échoue le dit. Sur Recalbox 11, le frontend garde

@@ -34,7 +34,8 @@ if ($fichier === '' || !file_exists($fichier)) {
 }
 
 $types = array('png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
-               'gif' => 'image/gif', 'webp' => 'image/webp', 'bmp' => 'image/bmp');
+               'gif' => 'image/gif', 'webp' => 'image/webp', 'bmp' => 'image/bmp',
+               'svg' => 'image/svg+xml');
 $extension = strtolower(pathinfo($fichier, PATHINFO_EXTENSION));
 header('Content-Type: ' . ($types[$extension] ?? 'image/png'));
 header('Content-Length: ' . filesize($fichier));

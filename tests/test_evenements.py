@@ -194,6 +194,46 @@ verifie(envoye[-1].get('systeme') == 'Super Nintendo',
 verifie(envoye[-1].get('etat') == 'Menus' and envoye[-1].get('jeu_en_cours') == 0,
         'et qu’aucune partie ne tourne')
 
+print('-- le logo du système, quand il n’y a pas de jeu --')
+TROUVE = ('/recalbox/share_init/system/.emulationstation/themes/recalbox-next'
+          '/data/arts/systems_assets/snes-eu-console.svg')
+
+logo = R.Console.__new__(R.Console)
+logo.etiquette = 'test'
+logo.logos = {}
+logo.logo_affiche = None
+appels = []
+
+
+def faux_shell(commande, timeout=0):
+    appels.append(commande)
+    return 0, TROUVE + '\n'
+
+
+logo.executer_shell = faux_shell
+
+verifie(logo._logo_du_systeme('snes') == TROUVE, 'le thème de la console donne le logo')
+verifie(logo._logo_du_systeme('snes') == TROUVE and len(appels) == 1,
+        'un système déjà vu ne redemande rien')
+verifie(logo._logo_du_systeme('favorites') == TROUVE and len(appels) == 2,
+        'les systèmes virtuels se cherchent comme les autres')
+verifie(logo._logo_du_systeme('../../etc/passwd') == '' and len(appels) == 2,
+        'un identifiant douteux ne part pas dans un shell')
+verifie(logo._logo_du_systeme('') == '' and len(appels) == 2, 'ni un identifiant vide')
+
+logo.logos = {}
+logo.logo_affiche = None
+valeurs = {'systeme_id': 'snes'}
+logo._suivre_le_logo(valeurs)
+verifie(valeurs.get('systeme_logo') == TROUVE, 'le relevé fait suivre le logo au système')
+valeurs = {'systeme_id': 'snes'}
+logo._suivre_le_logo(valeurs)
+verifie('systeme_logo' not in valeurs, 'et ne le renvoie pas tant que le système ne change pas')
+valeurs = {'temperature': 50}
+logo._suivre_le_logo(valeurs)
+verifie('systeme_logo' not in valeurs,
+        'un relevé qui ne parle pas du système n’efface pas le logo')
+
 print()
 print('Échecs : %d' % rates)
 sys.exit(1 if rates else 0)

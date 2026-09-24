@@ -7,6 +7,14 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.4
+
+- La tuile montre le logo du système quand aucun jeu n'est sélectionné :
+  en parcourant le carrousel des menus, et dans les systèmes virtuels —
+  Favoris, Tous les jeux, Derniers joués —, la place de la jaquette restait
+  vide. Le logo est celui du thème de la console, décliné par région et par
+  langue comme le frontend le fait lui-même.
+
 ## 1.3.3
 
 - La jaquette ne disparaît plus quand on parcourt les menus de la console.

@@ -59,6 +59,9 @@ DESCRIPTIONS = {
             'The selected game — it follows the clips the frontend scrolls through'),
     'systeme': ('Le nom du système', 'The system name'),
     'systeme_id': ('Son identifiant : `snes`, `fbneo`…', 'Its id: `snes`, `fbneo`…'),
+    'systeme_logo': ('Le logo du système, affiché sur la tuile quand aucun jeu '
+                     'n’est sélectionné', 'The system logo, shown on the tile when no '
+                     'game is selected'),
     'emulateur': ("L'émulateur", 'The emulator'),
     'core': ('Le core libretro', 'The libretro core'),
     'chemin_rom': ('Le chemin du jeu sur la console', "The game's path on the console"),

@@ -284,6 +284,33 @@ __JEEDOM_PY
 '''
 
 
+LOGO = r'''
+SYS=${JEEDOM_SYSTEME}
+CONF=/recalbox/share/system/recalbox.conf
+lire() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -1 | tr -d '\r'; }
+THEME=$(lire 'emulationstation\.theme\.folder'); [ -n "$THEME" ] || THEME=recalbox-next
+REGION=$(lire 'emulationstation\.theme\.region'); [ -n "$REGION" ] || REGION=eu
+LANGUE=$(lire 'system\.language'); LANGUE=$(echo "${LANGUE%%_*}" | tr 'A-Z' 'a-z')
+[ -n "$LANGUE" ] || LANGUE=en
+for BASE in /recalbox/share/themes \
+            /recalbox/share/system/.emulationstation/themes \
+            /recalbox/share_init/system/.emulationstation/themes; do
+  A="$BASE/$THEME/data/arts/systems_assets"
+  [ -d "$A" ] || continue
+  # Du plus parlant au plus passe-partout : le logo du système, la photo de
+  # la console — déclinée par région quand le thème en tient plusieurs —
+  # puis l'icône du carrousel, que presque tous les systèmes ont.
+  for N in "$SYS-logo-$LANGUE.svg" "$SYS-logo.svg" "$SYS-$REGION-console.svg" \
+           "$SYS-console.svg" "$SYS-$REGION-game.svg" "$SYS-game.svg" \
+           "$SYS-icon_filled.svg"; do
+    if [ -f "$A/$N" ]; then echo "$A/$N"; exit 0; fi
+  done
+  PREMIER=$(ls "$A" 2>/dev/null | grep "^$SYS-" | head -1)
+  if [ -n "$PREMIER" ]; then echo "$A/$PREMIER"; exit 0; fi
+done
+'''
+
+
 COLLECTE = r'''
 PS=$(cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' '\n' | grep -v __jeedom)
 __jeedom_presence() { echo "$PS" | grep -c "$1" ; }
@@ -417,6 +444,14 @@ echo "etat=$(b64 < /tmp/es_state.inf 2>/dev/null | tr -d '\n')"
 # Combien de fiches de jeu garder en mémoire : une ludothèque en compte des
 # dizaines de milliers, mais le défilement des clips repasse sur les mêmes.
 MEMOIRE_FICHES = 300
+
+# Un thème couvre moins de deux cents systèmes, virtuels compris : les garder
+# tous en mémoire coûte quelques kilo-octets et épargne autant d'allers-retours.
+MEMOIRE_LOGOS = 250
+
+# Les thèmes livrés avec Recalbox vivent hors du partage : les logos des
+# systèmes s'y trouvent, et le relais doit pouvoir les lire.
+THEMES_INSTALLES = '/recalbox/share_init/system/.emulationstation/themes/'
 
 # Ce qu'un événement du frontend renseigne à lui seul.
 CHAMPS_DU_JEU = ('etat', 'jeu_en_cours', 'jeu', 'systeme', 'systeme_id',
@@ -1215,6 +1250,8 @@ class Console:
         # Les fiches déjà lues, et celle du jeu affiché en ce moment.
         self.fiches = {}
         self.fiche_affichee = None
+        self.logos = {}
+        self.logo_affiche = None
         self.relais_en_place = None
         self.mesures_bus = 0.0
         self.en_jeu = False
@@ -1370,6 +1407,7 @@ class Console:
                 self.compte_ludotheque = time.time() + 3600
             valeurs = self._traduire(brut)
             self._suivre_la_fiche(valeurs, lire_es_state(brut.get('etat', '')))
+            self._suivre_le_logo(valeurs)
             self.en_jeu = valeurs.get('jeu_en_cours') == 1
             attendu = self.evenement_bus
             if attendu:
@@ -1389,6 +1427,7 @@ class Console:
     def _hors_ligne(self):
         """Une console éteinte ne garde pas l'affichage de sa dernière partie."""
         self.cpu_precedent = None
+        self.logo_affiche = None
         self._changer({
             'en_ligne': 0,
             'etat': 'Hors ligne',
@@ -1397,6 +1436,7 @@ class Console:
             'jeu': '',
             'systeme': '',
             'systeme_id': '',
+            'systeme_logo': '',
             'emulateur': '',
             'core': '',
             'chemin_rom': '',
@@ -1734,6 +1774,44 @@ class Console:
                     'partie_terminee': json.dumps(releve, ensure_ascii=False,
                                                   separators=(',', ':'))}
         return {}
+
+    def _logo_du_systeme(self, systeme_id):
+        """Le logo du système affiché, cherché dans le thème de la console.
+
+        Le carrousel des menus et les systèmes virtuels — Favoris, Tous les
+        jeux, Derniers joués — n'ont pas de jaquette à montrer : c'est leur
+        logo qu'on attend à la place. Il vit dans le thème, sous un nom qui
+        dépend du système, de la région et de la langue ; le chercher une
+        fois par système suffit, un thème n'en gagne pas en cours de route.
+        """
+        systeme = (systeme_id or '').strip()
+        # Le nom part dans un shell : il ne doit rien contenir d'autre que ce
+        # qu'un identifiant de système porte.
+        if not systeme or not re.match(r'^[a-z0-9._+-]{1,40}$', systeme):
+            return ''
+        if systeme in self.logos:
+            return self.logos[systeme]
+        commande = 'export JEEDOM_SYSTEME=%s\n%s' % (shlex.quote(systeme), LOGO)
+        try:
+            code, sortie = self.executer_shell(commande, timeout=30)
+        except Exception as exc:
+            log.debug('%s : logo du système — %s', self.etiquette, exc)
+            return ''
+        chemin = (sortie or '').strip().split('\n')[0].strip() if code == 0 else ''
+        if not chemin.startswith('/') or '\n' in chemin:
+            chemin = ''
+        if len(self.logos) >= MEMOIRE_LOGOS:
+            self.logos.pop(next(iter(self.logos)))
+        self.logos[systeme] = chemin
+        return chemin
+
+    def _suivre_le_logo(self, valeurs):
+        """Le logo suit le système affiché, et ne se cherche qu'au changement."""
+        systeme = valeurs.get('systeme_id')
+        if systeme is None or systeme == self.logo_affiche:
+            return
+        self.logo_affiche = systeme
+        valeurs['systeme_logo'] = self._logo_du_systeme(systeme)
 
     def _suivre_la_fiche(self, valeurs, etat_es):
         """La description suit le jeu que la tuile montre.
@@ -2189,12 +2267,13 @@ class Parc:
         Une jaquette, lue sur la console et renvoyée en base64.
 
         Le chemin vient du fichier d'état du frontend, mais il traverse
-        Jeedom : on n'ouvre que ce qui est sous le partage de Recalbox, pour
-        qu'un ordre malvenu ne puisse pas se faire lire /etc/shadow.
+        Jeedom : on n'ouvre que ce qui est sous le partage de Recalbox — ou
+        sous les thèmes, d'où viennent les logos des systèmes —, pour qu'un
+        ordre malvenu ne puisse pas se faire lire /etc/shadow.
         """
         console = self.console(eq_id)
         chemin = str(chemin or '')
-        permis = ('/recalbox/share/', console.roms.rstrip('/') + '/')
+        permis = ('/recalbox/share/', THEMES_INSTALLES, console.roms.rstrip('/') + '/')
         if not chemin.startswith(permis) or '/..' in chemin:
             raise RuntimeError('chemin d\'image refusé : %s' % chemin)
         with console.verrou:

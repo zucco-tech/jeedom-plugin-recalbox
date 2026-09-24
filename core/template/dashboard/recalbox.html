@@ -217,24 +217,33 @@
         el('systeme').text(enLigne ? (v.systeme || '') : '');
         el('systeme').toggleClass('rb-cache', !enLigne || !v.systeme);
 
-        /* Sans jeu sélectionné, la place de la jaquette ne sert à rien : on
-           laisse une ligne de texte à la place. */
+        /* Dans une liste de jeux, c'est la boîte qu'on reconnaît. Dans le
+           carrousel des menus et dans les systèmes virtuels — Favoris, Tous
+           les jeux, Derniers joués —, il n'y a pas de jeu : c'est le logo du
+           système qui dit où l'on en est. Sans ni l'un ni l'autre, la place
+           de la jaquette ne sert à rien et laisse une ligne de texte. */
         var aUnJeu = enLigne && (v.jeu || '') !== '';
-        montrer('bloc_jeu', aUnJeu);
-        montrer('bloc_message', !aUnJeu);
+        var visuel = (aUnJeu && v.image) ? v.image
+                                         : (enLigne ? (v.systeme_logo || '') : '');
+        var aMontrer = aUnJeu || visuel !== '';
+        montrer('bloc_jeu', aMontrer);
+        montrer('bloc_message', !aMontrer);
         el('bloc_message').text(enLigne ? v.l_aucun_jeu : v.l_console_eteinte);
 
-        if (aUnJeu) {
-          el('jeu').text(v.jeu);
-          el('emulateur').text([v.emulateur, v.core].filter(Boolean).join(' · '));
+        if (aMontrer) {
+          el('jeu').text(aUnJeu ? v.jeu : '');
+          el('emulateur').text(aUnJeu
+            ? [v.emulateur, v.core].filter(Boolean).join(' · ') : '');
           var jaquette = el('jaquette');
           /* La description tient rarement sur une tuile : elle se lit au
              survol de la boîte, là où on la cherche. */
-          jaquette.attr('title', [v.jeu, v.jeu_description].filter(Boolean).join(' — '));
-          if (v.image) {
+          jaquette.attr('title', aUnJeu
+            ? [v.jeu, v.jeu_description].filter(Boolean).join(' — ')
+            : (v.systeme || ''));
+          if (visuel) {
             jaquette.removeClass('rb-cache')
                     .attr('src', 'plugins/recalbox/core/php/recalbox.image.php?eqId=' + eqId
-                          + '&v=' + encodeURIComponent(v.image));
+                          + '&v=' + encodeURIComponent(visuel));
           } else {
             jaquette.addClass('rb-cache');
           }
@@ -250,9 +259,9 @@
 
         /* La jaquette sert aussi de fond : la tuile prend les couleurs du
            jeu sans que le texte devienne illisible. */
-        el('fond').css('background-image', (aUnJeu && v.image)
+        el('fond').css('background-image', visuel
           ? 'url(plugins/recalbox/core/php/recalbox.image.php?eqId=' + eqId
-            + '&v=' + encodeURIComponent(v.image) + ')'
+            + '&v=' + encodeURIComponent(visuel) + ')'
           : 'none');
 
         var mesures = 0;
@@ -289,6 +298,8 @@
         el('jeu_description').text(enLigne ? (v.jeu_description || '') : '')
                              .attr('title', v.jeu_description || '');
         el('jaquette').off('click.recalbox').on('click.recalbox', function () {
+          /* Un logo de système n'a pas de fiche : le clic n'ouvre rien. */
+          if (!aUnJeu) { return; }
           jeeDialog.dialog({
             id: 'md_recalboxFiche',
             title: v.jeu || v.l_fiche,

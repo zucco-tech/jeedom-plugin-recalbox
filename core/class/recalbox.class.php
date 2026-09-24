@@ -63,6 +63,7 @@ class recalbox extends eqLogic
         'jeu'               => array('Jeu', 'string', '', 0, 'jeu'),
         'systeme'           => array('Système', 'string', '', 0, 'jeu'),
         'systeme_id'        => array('Identifiant système', 'string', '', 0, 'jeu'),
+        'systeme_logo'      => array('Logo du système', 'string', '', 0, 'jeu'),
         'emulateur'         => array('Émulateur', 'string', '', 0, 'jeu'),
         'core'              => array('Core', 'string', '', 0, 'jeu'),
         'chemin_rom'        => array('Chemin du jeu', 'string', '', 0, 'jeu'),
@@ -1457,14 +1458,17 @@ class recalbox extends eqLogic
             $chemin = is_object($cmd) ? (string) $cmd->execCmd() : '';
         }
         /* Le chemin peut venir du navigateur — une vignette de favori : il
-           doit rester sous le partage de la console. Le démon refuse de toute
-           façon le reste, mais autant ne pas le déranger pour rien. */
-        if (strpos($chemin, '/recalbox/share/') !== 0 || strpos($chemin, '/..') !== false) {
+           doit rester sous le partage de la console, ou sous ses thèmes, d'où
+           viennent les logos des systèmes. Le démon refuse de toute façon le
+           reste, mais autant ne pas le déranger pour rien. */
+        $sousLePartage = strpos($chemin, '/recalbox/share/') === 0
+            || strpos($chemin, self::THEMES_INSTALLES) === 0;
+        if (!$sousLePartage || strpos($chemin, '/..') !== false) {
             return '';
         }
         $dossier = jeedom::getTmpFolder('recalbox');
         $extension = strtolower(pathinfo($chemin, PATHINFO_EXTENSION));
-        if (!in_array($extension, array('png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'))) {
+        if (!in_array($extension, array('png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'))) {
             $extension = 'png';
         }
         $local = $dossier . '/img_' . $_eqLogic->getId() . '_' . md5($chemin) . '.' . $extension;
@@ -1673,7 +1677,7 @@ class recalbox extends eqLogic
        existent, mais ne s'affichent pas. */
     private function discrete($_logical)
     {
-        return in_array($_logical, array('systeme_id', 'core', 'chemin_rom', 'uptime', 'commande'));
+        return in_array($_logical, array('systeme_id', 'systeme_logo', 'core', 'chemin_rom', 'uptime', 'commande'));
     }
 
     private function creerCommande($_type, $_logical, $_def, $_ordre)
@@ -1834,8 +1838,12 @@ class recalbox extends eqLogic
         'leds_systeme' => 'Couleurs dune console',
     );
 
+    /* Les thèmes livrés avec Recalbox vivent hors du partage : c'est là que
+       se trouvent les logos des systèmes, virtuels compris. */
+    const THEMES_INSTALLES = '/recalbox/share_init/system/.emulationstation/themes/';
+
     const TUILE_INFOS = array('en_ligne', 'etat', 'jeu_en_cours', 'jeu', 'systeme',
-        'emulateur', 'core', 'image', 'volume', 'temperature', 'cpu', 'disque_libre',
+        'emulateur', 'core', 'image', 'systeme_logo', 'volume', 'temperature', 'cpu', 'disque_libre',
         'carte', 'manettes', 'ra_points', 'ra_dernier', 'disque_utilise', 'leds_couleurs',
         'musique_titre', 'jeu_genre', 'jeu_joueurs', 'jeu_description', 'jeu_annee',
         'jeu_note', 'alimentation',
@@ -1930,7 +1938,9 @@ class recalbox extends eqLogic
         $abonnements = array();
         foreach (self::TUILE_INFOS as $logical) {
             $cmd = $this->getCmd('info', $logical);
-            if (!is_object($cmd) || (!$cmd->getIsVisible() && $logical !== 'image')) {
+            if (!is_object($cmd)
+                    || (!$cmd->getIsVisible()
+                        && !in_array($logical, array('image', 'systeme_logo')))) {
                 continue;
             }
             $valeurs[$logical] = (string) $cmd->execCmd();

@@ -85,6 +85,7 @@
         "Genre du jeu": "Game genre",
         "Hors ligne": "Offline",
         "Identifiant système": "System id",
+        "Logo du système": "System logo",
         "Impossible de démarrer le démon, consultez le journal recalbox_daemon": "Could not start the daemon, see the recalbox_daemon log",
         "Jamais jointe": "Never reached",
         "Jaquette": "Box art",

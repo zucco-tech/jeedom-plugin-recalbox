@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.4
+
+- The tile now shows the system logo when no game is selected: while moving
+  through the system carousel, and inside virtual systems — Favorites, All
+  games, Last played — the box art slot stayed empty. The logo comes from the
+  console's own theme, picked by region and language just as the frontend
+  does.
+
 ## 1.3.3
 
 - The box art no longer vanishes while browsing the console's menus. As you

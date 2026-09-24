@@ -171,6 +171,7 @@ historique et les scénarios qui s'en servent restent intacts.
 | Jeu | info, texte | Le jeu sélectionné — il suit les clips que le frontend fait défiler | oui |
 | Système | info, texte | Le nom du système | oui |
 | Identifiant système | info, texte | Son identifiant : `snes`, `fbneo`… | oui |
+| Logo du système | info, texte | Le logo du système, affiché sur la tuile quand aucun jeu n’est sélectionné | oui |
 | Émulateur | info, texte | L'émulateur | oui |
 | Core | info, texte | Le core libretro | oui |
 | Chemin du jeu | info, texte | Le chemin du jeu sur la console | oui |

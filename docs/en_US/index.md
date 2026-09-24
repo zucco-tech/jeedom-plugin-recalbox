@@ -166,6 +166,7 @@ history and the scenarios that use them stay intact.
 | Game | info, text | The selected game — it follows the clips the frontend scrolls through | yes |
 | System | info, text | The system name | yes |
 | System id | info, text | Its id: `snes`, `fbneo`… | yes |
+| System logo | info, text | The system logo, shown on the tile when no game is selected | yes |
 | Emulator | info, text | The emulator | yes |
 | Core | info, text | The libretro core | yes |
 | Game path | info, text | The game's path on the console | yes |

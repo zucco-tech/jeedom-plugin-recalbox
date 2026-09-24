@@ -165,27 +165,32 @@ class recalbox extends eqLogic
     // ----------------------------------------------------------------
 
     /**
-     * L'installation des dépendances revient au coeur, qui lit
-     * plugin_info/packages.json et tient l'environnement Python du plugin.
-     * On se contente de vérifier ce qui compte vraiment : paramiko s'importe.
+     * Les dépendances reviennent au coeur, qui lit plugin_info/packages.json,
+     * tient l'environnement Python du plugin, met son verdict en cache et
+     * suit l'avancement de l'installation. Il n'appelle même pas la méthode
+     * `dependancy_info` d'un plugin qui a un packages.json : en écrire une
+     * revenait à entretenir un second avis, plus lent et jamais consulté.
+     *
+     * Reste ce que packages.json ne dit pas : un paquet peut être installé
+     * sans s'importer — un paramiko trop ancien réclame `six`, absent. Le
+     * coeur prévoit ce contrôle-là, qu'il n'appelle qu'une fois le reste en
+     * ordre, et dont il garde la réponse.
      */
-    public static function dependancy_info()
+    public static function additionnalDependancyCheck()
     {
-        $retour = array(
-            'log' => 'recalbox_packages',
-            'progress_file' => jeedom::getTmpFolder('recalbox') . '/dependency',
-            'state' => 'ok',
-        );
-        if (file_exists($retour['progress_file'])) {
-            $retour['state'] = 'in_progress';
-            return $retour;
-        }
         $python = trim(system::getCmdPython3('recalbox'));
         exec($python . ' -c "import paramiko" 2>&1', $sortie, $rc);
-        if ($rc !== 0) {
-            $retour['state'] = 'nok';
+        return array('state' => $rc === 0 ? 'ok' : 'nok');
+    }
+
+    /** L'état des dépendances tel que le coeur le connaît, cache compris. */
+    public static function etatDependances()
+    {
+        try {
+            return plugin::byId('recalbox')->dependancy_info();
+        } catch (Throwable $e) {
+            return array('state' => 'nok');
         }
-        return $retour;
     }
 
     // ----------------------------------------------------------------
@@ -272,7 +277,21 @@ class recalbox extends eqLogic
                 @unlink($pid);
             }
         }
-        if (self::dependancy_info()['state'] != 'ok') {
+        if ($retour['state'] != 'ok') {
+            /* Le coeur n'arrête un démon que s'il le sait en marche : un
+               orphelin dont le fichier de PID a disparu survivrait à une
+               désactivation du plugin, en tenant le port des ordres. On ne
+               balaie /proc que lorsque le fichier n'a rien donné : le cas
+               courant ne coûte rien. Un seul processus, c'est le nôtre et on
+               reprend son numéro ; plusieurs, on n'en adopte aucun et le
+               prochain démarrage fera le ménage. */
+            $vivants = self::demonsVivants();
+            if (count($vivants) === 1) {
+                @file_put_contents($pid, $vivants[0]);
+                $retour['state'] = 'ok';
+            }
+        }
+        if (self::etatDependances()['state'] != 'ok') {
             $retour['launchable'] = 'nok';
             $retour['launchable_message'] = __('Dépendances non installées', __FILE__);
         }
@@ -481,7 +500,7 @@ class recalbox extends eqLogic
     {
         $retour = array();
 
-        $dependances = self::dependancy_info()['state'] === 'ok';
+        $dependances = self::etatDependances()['state'] === 'ok';
         $retour[] = array(
             'test' => __('Dépendances Python', __FILE__),
             'result' => $dependances ? __('OK', __FILE__) : __('paramiko ne s\'importe pas', __FILE__),

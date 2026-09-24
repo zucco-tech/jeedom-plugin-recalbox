@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.9
+
+- Les dépendances reviennent au coeur de Jeedom. Le plugin en tenait un
+  second avis, qui lançait un interpréteur Python à chaque interrogation du
+  démon — cinq fois par minute par moments — et surveillait un fichier
+  d'avancement que le coeur n'écrit jamais : pendant une installation, il
+  annonçait « manquantes » au lieu de « en cours », et le coeur relançait
+  l'installation par-dessus la précédente. Le contrôle qui comptait
+  vraiment, « paramiko s'importe-t-il », passe par le crochet prévu pour
+  cela. La page Santé et les crons y gagnent deux cents millisecondes
+  chacun.
+- Un démon orphelin, dont le fichier de PID a disparu, est désormais
+  reconnu : sans cela il survivait à une désactivation du plugin, en tenant
+  le port des ordres.
+
 ## 1.3.8
 
 - L'onglet **Commandes** d'un équipement redevient lisible : faute de

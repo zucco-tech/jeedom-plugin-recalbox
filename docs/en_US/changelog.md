@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.9
+
+- Dependencies are handed back to the Jeedom core. The plugin kept a second
+  opinion, which spawned a Python interpreter on every daemon status check —
+  five times a minute at times — and watched a progress file the core never
+  writes: during an installation it reported "missing" instead of "in
+  progress", and the core started another install on top of the running one.
+  The check that actually mattered, "does paramiko import", now goes through
+  the hook meant for it. The Health page and the crons each save two hundred
+  milliseconds.
+- An orphaned daemon whose PID file has vanished is now recognised: without
+  that it survived the plugin being deactivated, holding the command port.
+
 ## 1.3.8
 
 - An equipment's **Commands** tab is readable again: with no width declared,

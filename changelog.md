@@ -7,6 +7,14 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.15
+
+- Un lancement de jeu qui échoue le dit. Sur Recalbox 11, le frontend garde
+  l'écran : l'émulateur lancé dans son dos ressort aussitôt, et l'ordre
+  annonçait pourtant un succès. Il rapporte maintenant ce que le lanceur a
+  dit. La documentation détaille le cas, et les actions y sont désormais
+  listées une par une avec le résultat de leur essai sur une vraie borne.
+
 ## 1.3.14
 
 - **Lancer un jeu** fonctionne de nouveau sur Recalbox 11. Son lanceur exige

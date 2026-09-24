@@ -1192,8 +1192,12 @@ def ordre_lancer_jeu(systeme, rom, racine=None):
     qu'EmulationStation utilise. Son chemin change d'une version de Python à
     l'autre, d'où la recherche.
 
-    Le frontend n'est pas prévenu : il reprendra la main quand l'émulateur se
-    fermera, mais l'écran de jeu, lui, s'affiche bien.
+    Le frontend n'est pas prévenu, et c'est la limite de l'exercice : sur
+    Recalbox 11 il garde l'écran, l'émulateur lancé dans son dos ne l'obtient
+    pas et ressort aussitôt. On ne peut pas le lui demander non plus — ses
+    sujets MQTT n'émettent que des événements, et son API n'a pas de route de
+    lancement. L'ordre échoue alors franchement, plutôt que d'annoncer un
+    lancement qui n'a pas eu lieu.
     """
     if not rom:
         raise RuntimeError('aucun jeu indiqué')
@@ -1268,11 +1272,15 @@ __JEEDOM_PY
         # seconde traversée du shell y ferait vivre un $(...) ou un backtick.
         nohup $DETACHE $LANCEUR -system %(sys)s -rom %(rom)s $SUPPL \
             >/tmp/jeedom-recalbox-lancement.log 2>&1 &
-        # Le lanceur rend la main aussitôt : on lui laisse le temps de
-        # refuser, plutôt que d'annoncer un lancement qui n'a pas eu lieu.
-        sleep 2
-        if grep -q "^Error:" /tmp/jeedom-recalbox-lancement.log 2>/dev/null; then
-            head -1 /tmp/jeedom-recalbox-lancement.log
+        # Le lanceur rend la main aussitôt : on lui laisse le temps
+        # d'échouer, plutôt que d'annoncer un lancement qui n'a pas eu lieu.
+        # Un jeu qui démarre vraiment ne laisse pas de code de sortie ; un
+        # émulateur qui n'obtient pas l'écran en laisse un tout de suite.
+        sleep 3
+        ECHEC=$(grep -E "^(Error:|Process exitcode: [1-9])" \
+                     /tmp/jeedom-recalbox-lancement.log 2>/dev/null | tail -1)
+        if [ -n "$ECHEC" ]; then
+            echo "le lanceur a échoué : $ECHEC"
             exit 1
         fi
         echo "lancement demandé${SUPPL:+ : $EMU/$CORE}"

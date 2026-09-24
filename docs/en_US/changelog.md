@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.15
+
+- A game launch that fails says so. On Recalbox 11 the frontend keeps the
+  screen: an emulator started behind its back exits at once, yet the command
+  still reported success. It now reports what the launcher said. The
+  documentation covers the case, and the actions are listed one by one with
+  the result of trying them on a real cabinet.
+
 ## 1.3.14
 
 - **Launching a game** works again on Recalbox 11. Its launcher now requires

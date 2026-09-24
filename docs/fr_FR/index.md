@@ -562,19 +562,32 @@ RetroAchievements, événements pris directement sur le bus, retrait du relais
 devenu inutile, tuile du dashboard, page Santé, et la mise à jour du plugin
 depuis GitHub.
 
-## Pas encore essayé sur une borne
+## Les actions, essayées une par une
 
-Toutes les actions qui agissent : lancer un jeu ou un jeu au hasard, quitter
-le jeu, relancer le frontend, éteindre, redémarrer, régler le volume,
-piloter les LEDs. Certaines sont éprouvées de bout en bout
-contre une fausse console dans Docker — lancement de jeu, volume, commande
-SSH, relais d'événements —, ce qui vérifie le code mais pas le
-comportement d'une vraie borne.
+Elles l'ont été le 24 septembre 2026 sur la borne de développement, une
+Recalbox 11 sur Raspberry Pi 5.
 
-S'y ajoutent quatre cas qui demandent un matériel que la borne d'essai n'a
-pas : **le niveau de batterie des manettes** (borne entièrement filaire),
-**Kodi** (désactivé), **le pilotage de l'écran** (pas de rétroéclairage) et
-**le réveil par le réseau**, qu'un Raspberry Pi ne permet pas.
+| Action | Résultat |
+| --- | --- |
+| Rafraîchir, Relire les défis | fonctionne |
+| Régler le volume | fonctionne, et la valeur relue suit |
+| LEDs : allumer, éteindre, luminosité, couleur, couleurs d'une console, clignoter | fonctionnent |
+| Commande SSH | fonctionne |
+| Lancer Kodi, puis Quitter le jeu | fonctionnent, aller et retour |
+| Allumer / Éteindre l'écran, Régler la luminosité | refusent, faute d'écran pilotable sur cette borne |
+| **Lancer un jeu, Lancer un jeu au hasard** | **échouent sur Recalbox 11** — voir ci-dessous |
+
+Sur Recalbox 11, le frontend garde l'écran : un émulateur lancé dans son dos
+ne l'obtient pas et ressort aussitôt. On ne peut pas non plus demander au
+frontend de s'en charger — ses sujets MQTT n'émettent que des événements, et
+son API n'a pas de route de lancement. L'ordre échoue donc franchement, en
+rapportant ce que le lanceur a dit. Il reste utile sur les Recalbox plus
+anciennes, où le lancement direct fonctionnait.
+
+Restent trois actions qu'on ne lance pas à la légère sur une borne en
+service — **Éteindre**, **Redémarrer** et **Allumer** par le réseau, ce
+dernier hors de portée d'un Raspberry Pi —, et **le niveau de batterie des
+manettes**, que la borne d'essai, entièrement filaire, ne peut pas montrer.
 
 La liste complète, et une séance d'essai de dix minutes pour lever ces
 points, sont dans [le document d'essais](../essais.md).

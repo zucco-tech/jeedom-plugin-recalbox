@@ -525,17 +525,30 @@ colours, menu music, Recalbox challenges, RetroAchievements, events taken
 straight from the bus, removal of the relay once it became useless, the
 dashboard tile, the Health page, and updating the plugin from GitHub.
 
-## Not yet tried on a cabinet
+## The actions, tried one by one
 
-Every action that acts: launching a game or a random one, quitting the game,
-restarting the frontend, shutting down, rebooting, setting the volume,
-driving the LEDs. Some are tested end to end against a fake
-console in Docker — game launching, volume, SSH command, event relay —
-which checks the code but not how a real cabinet behaves.
+They were, on 24 September 2026, on the development cabinet: Recalbox 11 on
+a Raspberry Pi 5.
 
-Four more need hardware the test cabinet does not have: **gamepad battery
-level** (entirely wired), **Kodi** (disabled), **screen control** (no
-backlight) and **wake on LAN**, which a Raspberry Pi does not allow.
+| Action | Result |
+| --- | --- |
+| Refresh, Reload challenges | works |
+| Set the volume | works, and the value read back follows |
+| LEDs: on, off, brightness, colour, a console's colours, blink | all work |
+| SSH command | works |
+| Launch Kodi, then Quit game | both work, there and back |
+| Screen on / off, Set brightness | refuse, this cabinet has no controllable screen |
+| **Launch a game, Launch a random game** | **fail on Recalbox 11** — see below |
+
+On Recalbox 11 the frontend keeps the screen: an emulator started behind its
+back never gets it and exits at once. Nor can the frontend be asked to do it
+— its MQTT topics only publish events, and its API has no launch route. The
+command therefore fails outright, reporting what the launcher said. It
+remains useful on older Recalbox versions, where launching directly worked.
+
+Three actions are not run lightly on a cabinet in service — **Shut down**,
+**Reboot** and **Wake on LAN**, the last one beyond a Raspberry Pi — and
+**gamepad battery level** cannot be shown by an entirely wired cabinet.
 
 The full list, and a ten-minute test session to clear these points, are in
 [the testing document](../essais.md).

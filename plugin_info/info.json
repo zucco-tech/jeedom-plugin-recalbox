@@ -11,7 +11,7 @@
     "os": {
         "min": 11
     },
-    "version": "1.3.9",
+    "version": "1.3.10",
     "category": "multimedia",
     "hasDependency": true,
     "hasOwnDeamon": true,

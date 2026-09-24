@@ -82,7 +82,7 @@ class Bus(threading.Thread):
     """
 
     def __init__(self, hote, sujets, sur_message, sur_etat=None, port=1883,
-                 identite='jeedom', etiquette=''):
+                 identite='jeedom-recalbox', etiquette=''):
         threading.Thread.__init__(self, daemon=True)
         self.hote, self.port = hote, port
         self.sujets = list(sujets)

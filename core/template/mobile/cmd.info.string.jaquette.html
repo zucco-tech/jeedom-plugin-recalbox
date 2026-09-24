@@ -3,12 +3,14 @@
      jeu (vide) et l'image reste transparente. -->
 <div class="cmd cmd-widget" data-type="info" data-subtype="string" data-cmd_id="#id#" data-cmd_uid="#uid#" data-version="#version#" style="#style#">
   <style>
-    .rb-jaquette{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px;}
-    .rb-jaquette img{max-width:100%;max-height:220px;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.35);display:block;}
-    .rb-jaquette .rb-titre{font-weight:600;text-align:center;line-height:1.25;opacity:.9;}
-    .rb-jaquette .rb-vide{opacity:.5;font-style:italic;}
+    /* Un nom à nous : ce bloc part dans le dashboard, et « rb-jaquette »
+       désigne déjà l'image de la tuile, qu'il habillerait au passage. */
+    .recalbox-jaquette{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px;}
+    .recalbox-jaquette img{max-width:100%;max-height:220px;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.35);display:block;}
+    .recalbox-jaquette .rb-titre{font-weight:600;text-align:center;line-height:1.25;opacity:.9;}
+    .recalbox-jaquette .rb-vide{opacity:.5;font-style:italic;}
   </style>
-  <div class="rb-jaquette">
+  <div class="recalbox-jaquette">
     <img id="rbimg#uid#" alt="" src="plugins/recalbox/core/php/recalbox.image.php?eqId=#eqId#">
     <div class="rb-titre" id="rbtitre#uid#">#state#</div>
   </div>
@@ -33,6 +35,8 @@
     }
 
     afficher('#state#');
-    jeedom.cmd.update['#id#'] = function (_options) { afficher(_options.display_value); };
+    jeedom.cmd.addUpdateFunction('#id#', function (_options) {
+      afficher(_options.display_value);
+    });
   })();
 </script>

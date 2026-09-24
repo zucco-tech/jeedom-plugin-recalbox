@@ -121,30 +121,17 @@
     .recalbox-tuile .rb-mesure { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }
     .recalbox-tuile .rb-mesure b { font-weight: 500; white-space: nowrap; }
     .recalbox-tuile .rb-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-    .recalbox-tuile .rb-or {
-  color: #d4a017;
-}
-.rb-podium {
-  margin-left: auto;
-  white-space: nowrap;
-}
-.rb-place {
-  margin-left: 6px;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: rgba(127, 127, 127, .14);
-  font-size: 10px;
-  max-width: 74px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: inline-block;
-  vertical-align: bottom;
-}
-.rb-alerte {
-  color: #e74c3c;
-}
-.rb-ligne-info { display: flex; align-items: baseline; gap: 7px; margin-top: 7px;
-      font-size: 11px; overflow: hidden; white-space: nowrap; }
+    /* Tout reste sous .recalbox-tuile : ce bloc est injecté dans le
+       dashboard, qu'on partage avec les widgets des autres plugins. */
+    .recalbox-tuile .rb-or { color: #d4a017; }
+    .recalbox-tuile .rb-podium { margin-left: auto; white-space: nowrap; }
+    .recalbox-tuile .rb-place { margin-left: 6px; padding: 0 4px; border-radius: 3px;
+      background: rgba(127, 127, 127, .14); font-size: 10px; max-width: 74px;
+      overflow: hidden; text-overflow: ellipsis; display: inline-block;
+      vertical-align: bottom; }
+    .recalbox-tuile .rb-alerte { color: #e74c3c; }
+    .recalbox-tuile .rb-ligne-info { display: flex; align-items: baseline; gap: 7px;
+      margin-top: 7px; font-size: 11px; overflow: hidden; white-space: nowrap; }
     .recalbox-tuile .rb-ligne-info b { font-size: 12px; }
     .recalbox-tuile .rb-ligne-info > span:last-child { overflow: hidden; text-overflow: ellipsis; }
     .recalbox-tuile .rb-cache { display: none; }
@@ -192,9 +179,11 @@
       },
 
       maj: function (eqId, logical, valeur) {
-        var console = this.consoles[eqId];
-        if (!console) { return; }
-        console.valeurs[logical] = (valeur === null || valeur === undefined) ? '' : String(valeur);
+        /* « etat » et non « console » : ce dernier masquerait la console du
+           navigateur dans toute la fonction. */
+        var etat = this.consoles[eqId];
+        if (!etat) { return; }
+        etat.valeurs[logical] = (valeur === null || valeur === undefined) ? '' : String(valeur);
         this.dessiner(eqId);
       },
 

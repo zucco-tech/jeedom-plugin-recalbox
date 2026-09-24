@@ -307,6 +307,20 @@ class recalbox extends eqLogic
                 . ' : ' . ($info['launchable_message'] ?? ''));
         }
 
+        /* Le port des ordres peut être pris par un autre plugin : c'est arrivé
+           avec un démon qui écoutait déjà 55830. Sans ce contrôle, le nôtre
+           démarre, n'arrive pas à écouter, et Jeedom se contente d'annoncer
+           « impossible de démarrer » trente secondes plus tard. Nos propres
+           démons viennent d'être arrêtés : ce qui répond ici est étranger. */
+        $port = self::portDemon();
+        $prise = @fsockopen('127.0.0.1', $port, $errno, $errstr, 1);
+        if ($prise !== false) {
+            fclose($prise);
+            throw new Exception(sprintf(
+                __('Le port %s est déjà occupé par un autre programme. Choisissez-en un autre dans la configuration du plugin.', __FILE__),
+                $port));
+        }
+
         $chemin = '/plugins/recalbox/core/php/jeerecalbox.php';
         $callback = network::getNetworkAccess('internal', 'http:127.0.0.1:port:comp') . $chemin;
         $callbackLan = self::urlJeedom() . $chemin;
@@ -316,7 +330,7 @@ class recalbox extends eqLogic
            processus : elle est propre au plugin et ne sert qu'à lui. On ne
            l'écrit pas dans le journal. */
         $cmd = system::getCmdPython3('recalbox') . escapeshellarg($demon)
-            . ' --socketport ' . self::portDemon()
+            . ' --socketport ' . $port
             . ' --callback ' . escapeshellarg($callback)
             . ' --callbacklan ' . escapeshellarg($callbackLan)
             . ' --pid ' . escapeshellarg(self::fichierPid())

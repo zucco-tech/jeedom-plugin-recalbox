@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.10
+
+A review of possible conflicts with other plugins.
+
+- The daemon refuses to start on a port that is already taken, and says so.
+  Until now it started without being able to listen, and Jeedom only reported
+  "unable to start" thirty seconds later.
+- Four of the tile's style rules applied to the whole dashboard, and so to
+  other plugins' widgets. They are now confined to the tile.
+- The **Box art** widget also styled the tile's image, which carries the same
+  class, and it subscribed to updates in a way that could unsubscribe the
+  tile from the same command. Its own class now, and the subscription goes
+  through the function Jeedom provides for it.
+- The connection test's MQTT client introduced itself as "jeedom". A broker
+  kicks the connected client when another shows up under the same name: the
+  test could cut another plugin's connection, or that of a console tested at
+  the same time. Each attempt now carries a name of its own.
+
 ## 1.3.9
 
 - Dependencies are handed back to the Jeedom core. The plugin kept a second

@@ -2383,8 +2383,13 @@ def bus_joignable(hote, port=1883, delai=3):
 
     On se présente et on raccroche : c'est la seule façon de savoir si le
     plugin pourra se passer d'un relais sur cette console-là.
+
+    Le nom qu'on se donne est tiré au sort : un courtier MQTT expulse le
+    client déjà connecté quand un autre se présente sous le même, et deux
+    consoles testées de front se couperaient l'herbe sous le pied.
     """
-    essai = bus_mqtt.Bus(hote, (), lambda *_: None, port=port)
+    essai = bus_mqtt.Bus(hote, (), lambda *_: None, port=port,
+                         identite='jeedom-recalbox-essai-%06x' % random.getrandbits(24))
     try:
         essai.prise = socket.create_connection((hote, port), timeout=delai)
         essai.prise.settimeout(delai)

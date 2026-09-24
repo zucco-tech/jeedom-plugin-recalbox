@@ -86,6 +86,7 @@
         "Hors ligne": "Offline",
         "Identifiant système": "System id",
         "Logo du système": "System logo",
+        "Le port %s est déjà occupé par un autre programme. Choisissez-en un autre dans la configuration du plugin.": "Port %s is already in use by another program. Pick a different one in the plugin's configuration.",
         "Impossible de démarrer le démon, consultez le journal recalbox_daemon": "Could not start the daemon, see the recalbox_daemon log",
         "Jamais jointe": "Never reached",
         "Jaquette": "Box art",

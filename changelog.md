@@ -7,6 +7,25 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.10
+
+Revue des conflits possibles avec les autres plugins.
+
+- Le démon refuse de démarrer sur un port déjà occupé, et le dit. Il
+  démarrait jusqu'ici sans pouvoir écouter, et Jeedom annonçait seulement
+  « impossible de démarrer » trente secondes plus tard.
+- Quatre règles de style de la tuile s'appliquaient à tout le dashboard, donc
+  aux widgets des autres plugins. Elles sont refermées sur la tuile.
+- Le widget **Jaquette** habillait au passage l'image de la tuile, qui porte
+  la même classe, et il s'inscrivait aux mises à jour d'une façon qui pouvait
+  désabonner la tuile de la même commande. Classe propre, et inscription par
+  la fonction que Jeedom prévoit pour cela.
+- Le client MQTT du test de connexion s'annonçait « jeedom ». Un courtier
+  expulse le client déjà connecté quand un autre se présente sous le même
+  nom : le test pouvait couper une connexion d'un autre plugin, ou celle
+  d'une console testée en même temps. Chaque essai porte désormais un nom qui
+  lui est propre.
+
 ## 1.3.9
 
 - Les dépendances reviennent au coeur de Jeedom. Le plugin en tenait un

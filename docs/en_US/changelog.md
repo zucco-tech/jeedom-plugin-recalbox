@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.3
+
+- The box art no longer vanishes while browsing the console's menus. As you
+  move through its lists, the frontend announces the highlighted game and the
+  system carousel in turn; the latter says nothing about a game, and the
+  plugin took it at its word — it wiped the box the former had just shown.
+  The tile now keeps the game on screen and simply follows the system being
+  browsed.
+
 ## 1.3.2
 
 - Discovery asks the network who is there, instead of trying two hundred and

@@ -161,6 +161,39 @@ memoire._suivre_la_fiche(valeurs, {'GamePath': '/roms/snes/smw.sfc', 'SystemId':
 verifie('jeu_description' not in valeurs,
         'et entre deux clips du même jeu, le relevé ne redemande rien')
 
+print('-- le survol des menus ne doit pas effacer la jaquette --')
+# Tel que la borne l’enchaîne : en survolant ses listes, le frontend alterne
+# l’annonce du jeu et celle du carrousel, et cette dernière ne dit rien du jeu.
+SURVOL_SYSTEME = json.dumps({'Action': 'systembrowsing', 'Parameter': 'Super Nintendo',
+                             'Version': '2.0'})
+
+survol = R.Console.__new__(R.Console)
+survol.etiquette = 'test'
+survol.cpu_precedent = None
+survol.precedent = {}
+survol.bus = None
+survol.debut_partie = None
+survol.partie_en_cours = None
+survol.fiches = {}
+survol.fiche_du_moment = None
+survol.reveil = type('R', (), {'set': lambda self: None})()
+envoye = []
+survol._changer = lambda valeurs: envoye.append(dict(valeurs))
+survol._suivre_la_fiche = lambda valeurs, etat_es: None
+
+survol._evenement_du_bus(R.etat_selon_json(REEL))
+verifie(envoye[-1].get('jeu') == 'Super Mario Bros. 2'
+        and envoye[-1].get('image', '').endswith('boxes/smb2.png'),
+        'le jeu survolé donne son nom et sa boîte')
+
+survol._evenement_du_bus(R.etat_selon_json(SURVOL_SYSTEME))
+verifie('jeu' not in envoye[-1] and 'image' not in envoye[-1],
+        'le carrousel qui suit ne renvoie ni jeu vide ni jaquette vide')
+verifie(envoye[-1].get('systeme') == 'Super Nintendo',
+        'il dit en revanche quel système est survolé')
+verifie(envoye[-1].get('etat') == 'Menus' and envoye[-1].get('jeu_en_cours') == 0,
+        'et qu’aucune partie ne tourne')
+
 print()
 print('Échecs : %d' % rates)
 sys.exit(1 if rates else 0)

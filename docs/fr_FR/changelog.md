@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.3
+
+- La jaquette ne disparaît plus quand on parcourt les menus de la console.
+  En survolant ses listes, le frontend annonce tour à tour le jeu pointé et
+  le carrousel des systèmes ; cette dernière annonce ne dit rien du jeu, et
+  le plugin la prenait au mot — elle effaçait aussitôt la boîte que la
+  précédente venait d'afficher. La tuile garde maintenant le jeu affiché et
+  se contente de suivre le système survolé.
+
 ## 1.3.2
 
 - La détection demande au réseau qui est là, au lieu d'essayer deux cent

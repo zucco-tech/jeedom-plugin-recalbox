@@ -442,10 +442,10 @@ ETAT_SELON_ACTION = {
     'rundemo': 'demo',
     'endgame': 'selected',
     'enddemo': 'selected',
-    'gameselected': 'selected',
+    'gamelistbrowsing': 'selected',
     'startgameclip': 'selected',
     'stopgameclip': 'selected',
-    'systemselected': 'selected',
+    'systembrowsing': 'selected',
     'start': 'selected',
     'wakeup': 'selected',
 }
@@ -895,6 +895,7 @@ def etat_selon_json(charge):
 
     etat = {'Action': action, 'State': ETAT_SELON_ACTION.get(action, 'selected')}
     for cle, valeur in (
+            ('ActionData', donnees.get('Parameter')),
             ('System', systeme.get('System')),
             ('SystemId', systeme.get('SystemId')),
             ('Emulator', emulateur.get('Emulator')),
@@ -1815,8 +1816,20 @@ class Console:
         brut = {'frontend': '1', 'kodi': '0',
                 'emulateur_actif': '1' if etat_es.get('State') == 'playing' else '0'}
         traduit = self._traduire(brut, etat_es)
-        for cle in CHAMPS_DU_JEU:
-            valeurs[cle] = traduit.get(cle, '')
+        if etat_es.get('Game') or etat_es.get('GamePath'):
+            for cle in CHAMPS_DU_JEU:
+                valeurs[cle] = traduit.get(cle, '')
+        else:
+            # Le carrousel des systèmes n'annonce que son action : ni jeu, ni
+            # jaquette. Le survol des menus alterne les deux annonces, et
+            # réécrire les champs du jeu avec ce vide effacerait la boîte que
+            # l'annonce précédente venait d'afficher.
+            valeurs['etat'] = traduit.get('etat', '')
+            valeurs['jeu_en_cours'] = traduit.get('jeu_en_cours', 0)
+            # Le système survolé voyage dans le paramètre de l'événement.
+            survole = etat_es.get('System') or etat_es.get('ActionData') or ''
+            if survole:
+                valeurs['systeme'] = survole
         valeurs.update(ETATS_ANNONCES.get(nom, {}))
         valeurs.update(self._chronometre(nom, etat_es))
         if nom == 'rungame':

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.8
+
+- An equipment's **Commands** tab is readable again: with no width declared,
+  the name column was squeezed by the type dropdowns, to the point of
+  breaking "jeu_en_cours" one letter per line.
+
 ## 1.3.7
 
 - A console that does not answer while its logo is looked up no longer stays

@@ -7,7 +7,7 @@ function addCmdToTable(_cmd) {
   tr += '<td>';
   tr += '<input class="cmdAttr form-control input-sm" data-l1key="id" style="display:none;">';
   tr += '<input class="cmdAttr form-control input-sm" data-l1key="name">';
-  tr += '<span class="cmdAttr" data-l1key="logicalId" style="font-family:monospace;font-size:.85em;opacity:.6;"></span>';
+  tr += '<span class="cmdAttr" data-l1key="logicalId" style="font-family:monospace;font-size:.85em;opacity:.6;white-space:nowrap;"></span>';
   tr += '</td>';
   tr += '<td>';
   tr += '<span class="type" type="' + init(_cmd.type) + '">' + jeedom.cmd.availableType() + '</span>';

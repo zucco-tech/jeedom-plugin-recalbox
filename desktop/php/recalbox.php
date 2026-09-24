@@ -331,9 +331,15 @@ sendVarToJS('recalbox_aucune', count($eqLogics) === 0 ? 1 : 0);
         <table id="table_cmd" class="table table-bordered table-condensed">
           <thead>
             <tr>
-              <th>{{Nom}}</th>
-              <th>{{Type}}</th>
-              <th>{{Valeur}}</th>
+              <!-- Sans largeur annoncée, le navigateur donne à chaque colonne
+                   ce que son contenu exige : les deux listes déroulantes du
+                   type et les cases à cocher des options en réclament plus
+                   que le nom, qui se retrouve écrasé et découpé une lettre
+                   par ligne. Le cœur de Jeedom dimensionne les siennes de la
+                   même façon. -->
+              <th style="min-width:250px;">{{Nom}}</th>
+              <th style="min-width:190px;">{{Type}}</th>
+              <th style="min-width:110px;">{{Valeur}}</th>
               <th>{{Options}}</th>
             </tr>
           </thead>

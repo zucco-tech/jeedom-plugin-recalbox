@@ -7,6 +7,13 @@
 
 La même chose [en anglais](docs/en_US/changelog.md).
 
+## 1.3.8
+
+- L'onglet **Commandes** d'un équipement redevient lisible : faute de
+  largeur annoncée, la colonne des noms était écrasée par les listes
+  déroulantes du type, au point de découper « jeu_en_cours » une lettre par
+  ligne.
+
 ## 1.3.7
 
 - Une console qui ne répond pas pendant la recherche de son logo ne reste

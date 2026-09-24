@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.19
+
+- Box art that is announced but missing from the console no longer leaves an
+  empty frame: the system logo is served instead. A gamelist sometimes names a
+  file that is no longer there, and we returned a one-pixel image that no
+  display can tell apart from real box art. The fallback happens at the
+  source, so tiles, widgets and screens asking for the image need no change.
+
 ## 1.3.18
 
 - Regenerating Jeedom's API key no longer leaves the plugin silent with no

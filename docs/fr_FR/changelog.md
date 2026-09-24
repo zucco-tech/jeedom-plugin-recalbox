@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.19
+
+- Une jaquette annoncée mais absente de la console ne laisse plus un cadre
+  vide : le logo du système est servi à sa place. Un gamelist cite parfois un
+  fichier qui n'y est plus ; on rendait alors une image d'un pixel, qu'aucun
+  affichage ne sait distinguer d'une vraie boîte. Le repli se fait à la
+  source, donc sans rien changer aux tuiles, widgets et écrans qui demandent
+  l'image.
+
 ## 1.3.18
 
 - Régénérer la clé d'API de Jeedom ne rend plus le plugin muet sans

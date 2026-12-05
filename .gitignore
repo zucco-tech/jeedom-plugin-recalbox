@@ -6,3 +6,6 @@ __pycache__/
 tests/known_hosts
 tests/*.pid
 .apercu/
+
+# Copie de travail : la référence est dans zucco-tech/memoire_project
+CLAUDE.md

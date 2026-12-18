@@ -2,10 +2,11 @@
 import io
 import os
 
-RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) \
-    if __file__.startswith('/home/homehainy/dev/jeedom') else '.'
-SOURCE = 'docs/fr_FR/changelog.md'
-CIBLE = 'changelog.md'
+# La racine du dépôt, déduite de l'emplacement de ce fichier : l'outil se
+# lance aussi bien depuis la racine que depuis tests/.
+RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SOURCE = os.path.join(RACINE, 'docs/fr_FR/changelog.md')
+CIBLE = os.path.join(RACINE, 'changelog.md')
 
 ENTETE = """<!-- Ce fichier est fabriqué à partir de docs/fr_FR/changelog.md, qui fait
      foi : c'est celui-là qu'on modifie. tests/test_doc.py vérifie que les

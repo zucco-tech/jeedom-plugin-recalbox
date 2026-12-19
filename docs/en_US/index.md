@@ -4,7 +4,8 @@ Control and watch your [Recalbox](https://www.recalbox.com/) consoles from
 Jeedom, without going through the Internet: everything happens over SSH on the
 local network.
 
-![Recalbox tile](../images/tuile.png)
+![Recalbox tile during a game](../images/tuile.png)
+![Recalbox tile while browsing the menus](../images/tuile-menus.png)
 
 *An arcade cabinet's tile on the dashboard: the selected game and its box
 art, volume, menu music, the running Recalbox challenge and its podium,

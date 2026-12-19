@@ -3,7 +3,8 @@
 Pilotez et surveillez vos consoles [Recalbox](https://www.recalbox.com/) depuis
 Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
 
-![Tuile Recalbox](../images/tuile.png)
+![Tuile Recalbox pendant une partie](../images/tuile.png)
+![Tuile Recalbox pendant qu’on parcourt les menus](../images/tuile-menus.png)
 
 *La tuile d'une borne d'arcade sur le dashboard : le jeu sélectionné et sa
 boîte, le volume, la musique des menus, le challenge Recalbox en cours et son

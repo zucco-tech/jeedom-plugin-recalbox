@@ -24,7 +24,15 @@ Jeedom, sans passer par Internet : tout se joue en SSH sur le réseau local.
 - **En temps réel** : Jeedom écoute le bus d'EmulationStation et sait dès
   qu'un jeu démarre ou s'arrête, sans attendre le relevé suivant.
 
-![La tuile d'une borne arcade sur le dashboard Jeedom](docs/images/tuile.png)
+| Pendant une partie | Dans les menus |
+| --- | --- |
+| ![La tuile d'une borne arcade pendant une partie](docs/images/tuile.png) | ![La même tuile pendant qu'on parcourt les menus](docs/images/tuile-menus.png) |
+| La boîte du jeu, son genre, son année, sa note, et la description lue dans le gamelist. | Aucun jeu n'est sélectionné : c'est le logo du système parcouru qui prend la place de la boîte. |
+
+Sous la ligne du jeu, les mêmes repères dans les deux cas : le challenge
+Recalbox en cours et votre rang, les défis RetroAchievements, la carte
+reconnue et le nombre de manettes, les LEDs des boutons à leurs couleurs
+réelles, puis la température, la charge et l'espace libre.
 
 ## Prérequis
 

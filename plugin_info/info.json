@@ -2,8 +2,8 @@
     "id": "recalbox",
     "name": "Recalbox",
     "description": {
-        "fr_FR": "Pilotez et surveillez vos consoles et bornes d'arcade Recalbox depuis Jeedom, en local : jeu en cours et sa boîte, musique des menus, température, charge, alimentation, espace disque, volume, LEDs des boutons, challenges Recalbox, défis RetroAchievements. Arrêt, réveil par le réseau, sortie de jeu, lancement d'un jeu ou d'un jeu au hasard. Les événements du frontend remontent en temps réel.",
-        "en_US": "Control and watch your Recalbox consoles and arcade cabinets from Jeedom, locally: current game and its box art, menu music, temperature, load, power supply, free space, volume, button LEDs, Recalbox challenges, RetroAchievements. Shutdown, wake on LAN, quitting a game, launching one or a random one. Frontend events come back in real time."
+        "fr_FR": "Pilotez et surveillez vos consoles et bornes d'arcade Recalbox depuis Jeedom, en local : jeu en cours et sa boîte, logo du système quand on parcourt les menus, musique des menus, température, charge, alimentation, espace disque, volume, LEDs des boutons à leurs couleurs réelles, challenges Recalbox, défis RetroAchievements. Arrêt, réveil par le réseau, redémarrage, sortie de jeu, lancement de Kodi, réglage du volume, pilotage des LEDs. Les événements du frontend remontent en temps réel, par le bus MQTT de la console.",
+        "en_US": "Control and watch your Recalbox consoles and arcade cabinets from Jeedom, locally: current game and its box art, system logo while browsing the menus, menu music, temperature, load, power supply, free space, volume, button LEDs in their real colours, Recalbox challenges, RetroAchievements. Shutdown, wake on LAN, reboot, quitting a game, launching Kodi, setting the volume, driving the LEDs. Frontend events come back in real time, over the console's MQTT bus."
     },
     "licence": "GPL-3.0",
     "author": "zucco-tech",

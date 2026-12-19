@@ -50,7 +50,7 @@ Dans Jeedom : **Plugins → Gestion des plugins → ➕ → Github**, puis :
 | --- | --- |
 | Utilisateur ou organisation | `zucco-tech` |
 | Nom du dépôt | `jeedom-plugin-recalbox` |
-| Token | voir ci-dessous — laissez vide si un jeton global est déjà configuré |
+| Token | laissez vide : ce dépôt est public |
 | Branche | `stable`, ou `beta` pour recevoir les versions en essai |
 
 Jeedom retient ces champs : le bouton **Mettre à jour** de la page du plugin
@@ -59,41 +59,6 @@ fait en modifiant la source, sans désinstaller.
 
 Après chaque mise à jour, installez les dépendances si la page du plugin le
 demande, puis redémarrez le démon.
-
-### Le jeton d'accès
-
-Ce dépôt est privé : sans jeton, Jeedom ne peut ni lire la branche ni
-télécharger le plugin. Le symptôme est discret — la version distante
-s'affiche `error`, et la mise à jour échoue sur « Erreur lors du
-téléchargement - Fichier non créé ».
-
-Si vous avez déjà un jeton pour d'autres plugins privés, il n'y a rien à
-créer — mais **vérifiez qu'il couvre ce dépôt-ci** : un jeton *fine-grained*
-ne donne accès qu'aux dépôts cochés à sa création, et il faut y ajouter
-`jeedom-plugin-recalbox`. Un jeton *classic* avec la portée `repo`, lui,
-couvre tous vos dépôts privés d'un coup.
-
-Pour en créer un, sur GitHub : **Settings → Developer settings → Personal
-access tokens → Fine-grained tokens → Generate new token**.
-
-| Réglage | Valeur |
-| --- | --- |
-| Repository access | *Only select repositories* → `jeedom-plugin-recalbox` |
-| Repository permissions → Contents | **Read-only** |
-| Expiration | ce que vous voulez — le jeton sera à renouveler d'autant |
-
-Rien d'autre : un jeton en lecture sur ce seul dépôt ne donne accès à rien
-qui ne soit déjà le plugin.
-
-Deux endroits où le mettre, au choix :
-
-- dans le champ **Token** de la source Github, propre à ce plugin ;
-- ou une fois pour toutes dans **Réglages → Système → Configuration →
-  Mises à jour / Github**. Les sources sans jeton propre utilisent celui-là,
-  ce qui évite de le recopier pour chaque plugin privé.
-
-Un jeton a une date d'expiration : le jour où les mises à jour se remettent
-à répondre `error`, c'est en général lui qu'il faut renouveler.
 
 ## Mise en route
 
@@ -231,10 +196,9 @@ Deux branches, dans cet ordre :
 | `beta` | Tout y arrive. C'est ici qu'on développe, et c'est ce qu'on installe pour éprouver une version. |
 | `stable` | La version de tous les jours. |
 
-Le dépôt est **privé** : ce qui est publié l'est pour qui a reçu un jeton
-d'accès, pas pour le tout-venant. Le jour où le plugin est proposé à
-Recalbox ou au market Jeedom, cette décision se reprend — d'ici là, `stable`
-n'est pas synonyme de public.
+Le dépôt est **public** : ce qui arrive sur `stable` est installable par
+n'importe qui, sans jeton. Raison de plus pour n'y rien envoyer qui n'ait été
+éprouvé.
 
 Une version passe de l'une à l'autre sans rien réécrire, et dans ce sens-là
 seulement :
@@ -270,6 +234,13 @@ documentation existe dans les deux langues, que la version d'`info.json` a
 bien son entrée, et que les images de la documentation sont là où elles
 prétendent être.
 
+## Mémoire du projet
+
+Le `CLAUDE.md` de ce projet n'est pas dans ce dépôt : il figure dans son
+`.gitignore`, comme un fichier d'environnement. Sa seule copie de référence
+vit dans le dépôt privé `zucco-tech/memoire_project`, dossier
+`jeedom-plugin-recalbox/`.
+
 ## Licence
 
-GPL-3.0.
+GPL-3.0 — le texte complet est dans [LICENSE](LICENSE).

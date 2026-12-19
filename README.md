@@ -233,13 +233,6 @@ documentation existe dans les deux langues, que la version d'`info.json` a
 bien son entrée, et que les images de la documentation sont là où elles
 prétendent être.
 
-## Mémoire du projet
-
-Le `CLAUDE.md` de ce projet n'est pas dans ce dépôt : il figure dans son
-`.gitignore`, comme un fichier d'environnement. Sa seule copie de référence
-vit dans le dépôt privé `zucco-tech/memoire_project`, dossier
-`jeedom-plugin-recalbox/`.
-
 ## Licence
 
 GPL-3.0 — le texte complet est dans [LICENSE](LICENSE).

@@ -109,8 +109,14 @@ for langue in info['language']:
             '%s : aucune adresse de la maison' % langue)
 for chemin in ('docs/essais.md', 'docs/evolutions.md', 'README.md'):
     texte = lire(chemin)
-    verifie(re.search(r'2c:cf:67|192\.168\.1\.(50|100|27|200)\b', texte) is None,
-            '%s : ni la MAC ni les adresses de la maison' % chemin)
+    # Aucune adresse matérielle, et aucune adresse privée hors les exemples
+    # que la documentation assume : .10 pour Jeedom, .30 pour une console.
+    verifie(re.search(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', texte, re.I) is None,
+            '%s : aucune adresse matérielle' % chemin)
+    adresses = set(re.findall(r'192\.168\.\d+\.\d+', texte)) - {'192.168.1.10', '192.168.1.30'}
+    verifie(not adresses,
+            '%s : aucune adresse privée en dehors des exemples (%s)'
+            % (chemin, ', '.join(sorted(adresses)) or 'aucune'))
 
 print('-- la dépendance Python --')
 # Jeedom lit la version comme un minimum pour vérifier, mais installe

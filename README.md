@@ -51,11 +51,10 @@ Dans Jeedom : **Plugins → Gestion des plugins → ➕ → Github**, puis :
 | Utilisateur ou organisation | `zucco-tech` |
 | Nom du dépôt | `jeedom-plugin-recalbox` |
 | Token | laissez vide : ce dépôt est public |
-| Branche | `stable`, ou `beta` pour recevoir les versions en essai |
+| Branche | `stable` |
 
 Jeedom retient ces champs : le bouton **Mettre à jour** de la page du plugin
-va rechercher la branche choisie. Passer de `beta` à `stable` ou l'inverse se
-fait en modifiant la source, sans désinstaller.
+va rechercher `stable`, la seule branche destinée à être installée.
 
 Après chaque mise à jour, installez les dépendances si la page du plugin le
 demande, puis redémarrez le démon.
@@ -193,8 +192,8 @@ Deux branches, dans cet ordre :
 
 | Branche | Ce qu'elle porte |
 | --- | --- |
-| `beta` | Tout y arrive. C'est ici qu'on développe, et c'est ce qu'on installe pour éprouver une version. |
-| `stable` | La version de tous les jours. |
+| `stable` | **La seule à installer.** C'est la branche par défaut du dépôt, et la version que reçoivent les utilisateurs. |
+| `beta` | Branche de travail : tout y arrive d'abord, et rien n'y est garanti. Elle ne s'installe que pour éprouver une version avant de la promouvoir. |
 
 Le dépôt est **public** : ce qui arrive sur `stable` est installable par
 n'importe qui, sans jeton. Raison de plus pour n'y rien envoyer qui n'ait été
